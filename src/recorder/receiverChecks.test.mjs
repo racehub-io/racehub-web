@@ -185,7 +185,7 @@ test('Sampled JSON counts rejections per recording, not since the recorder start
   const failed = byId(receiverChecks(first, 'iracing', now)).valid;
   assert.equal(failed.state, 'fail');
   assert.equal(failed.text, 'All packets rejected - 28 of 28. Recorder message: An invalid iRacing packet was rejected. Listening continues.');
-  assert.equal(failed.nextAction, 'Stop, then change the engine or the game\'s UDP format.');
+  assert.equal(failed.nextAction, 'Packets reach port 55644, but none is a RaceHub bridge packet. Check that only the racehub-iracing-udp bridge sends to this port.');
   const second = observe([[wrongIdle, now - 3000], [wrongStart, now - 2000], [wrongRejected, now], [wrongIdleAfter, now + 1000], [wrongSecond, now + 2000]]);
   const fresh = byId(receiverChecks(second, 'iracing', now + 2100)).valid;
   assert.equal(fresh.state, 'neutral');
