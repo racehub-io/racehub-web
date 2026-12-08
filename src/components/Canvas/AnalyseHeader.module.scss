@@ -1,0 +1,94 @@
+@use "styles/mixins" as m;
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+  padding-top: var(--rh-space-4);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rh-space-2) var(--rh-space-4);
+  min-width: 0;
+}
+
+.breadcrumb {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: baseline;
+  gap: var(--rh-space-2);
+  min-width: 0;
+  padding-top: var(--rh-space-1);
+  @include m.type("sm");
+}
+
+.crumbLink {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @include m.coarse-pointer {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.crumbBack {
+  margin-right: var(--rh-space-1);
+}
+
+.crumbSeparator {
+  color: var(--rh-text-faint);
+}
+
+.crumbName {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rh-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--rh-space-2);
+}
+
+.heading {
+  margin: 0;
+  overflow-wrap: anywhere;
+  @include m.type("2xl");
+
+  @include m.bp("phone") {
+    @include m.type("xl");
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-1) var(--rh-space-2);
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+}
+
+.separator {
+  color: var(--rh-text-faint);
+}
+
+.storageText {
+  color: var(--rh-text);
+}

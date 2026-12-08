@@ -1,0 +1,45 @@
+@use "styles/mixins" as m;
+
+.value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--rh-space-2);
+  min-width: 0;
+  @include m.numeric;
+}
+
+.text {
+  color: var(--rh-text);
+  white-space: nowrap;
+}
+
+.value[data-state="retained"] .text,
+.value[data-state="not-received"] .text,
+.value[data-state="not-sent"] .text {
+  color: var(--rh-text-muted);
+}
+
+.value[data-variant="card"] .text,
+.value[data-variant="focused"] .text {
+  white-space: normal;
+}
+
+.glyph {
+  align-self: center;
+  font-size: var(--rh-type-xs-size);
+}
+
+.value[data-variant="table"] {
+  flex-wrap: nowrap;
+  line-height: var(--rh-type-xs-line);
+}
+
+.note {
+  color: var(--rh-text-muted);
+  @include m.type("xs");
+}
+
+.value[data-variant="focused"] .text {
+  @include m.type("lg");
+}

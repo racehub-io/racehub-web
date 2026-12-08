@@ -1,0 +1,226 @@
+@use "styles/mixins" as m;
+
+$position-width: 6.5rem;
+$position-width-phone: 4rem;
+
+.area {
+  position: relative;
+  max-width: 100%;
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  border: var(--rh-border-width) solid var(--rh-border);
+  border-radius: var(--rh-radius-md);
+  background: var(--rh-surface);
+  scroll-padding-top: var(--rh-row-height);
+  scroll-padding-left: calc(#{$position-width} + 8rem);
+  overscroll-behavior: contain;
+
+  @include m.bp("phone") {
+    scroll-padding-left: calc(#{$position-width-phone} + 8.5rem);
+  }
+
+  &[data-full] {
+    max-height: 70vh;
+  }
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  @include m.type("md");
+  @include m.numeric;
+}
+
+.caption {
+  padding: var(--rh-space-2) var(--rh-space-3);
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  text-align: start;
+  caption-side: top;
+}
+
+.table th,
+.table td {
+  height: var(--rh-row-height);
+  padding: 0 var(--rh-space-2);
+  border-bottom: var(--rh-border-width) solid var(--rh-border);
+  background: var(--rh-surface);
+  font-weight: inherit;
+  text-align: start;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.table td[data-col]:not([data-col="driver"]):not([data-col="driving"]):not([data-col="age"]),
+.table thead th[data-col]:not([data-col="driver"]):not([data-col="age"]) {
+  text-align: end;
+}
+
+.table td[data-col] > span {
+  justify-content: flex-end;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: var(--rh-text-muted);
+  background: var(--rh-raised);
+  @include m.type("xs");
+  white-space: normal;
+}
+
+.header {
+  white-space: nowrap;
+}
+
+.unit {
+  color: var(--rh-text-faint);
+  white-space: nowrap;
+}
+
+.table [data-col="position"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: $position-width;
+  min-width: $position-width;
+  max-width: $position-width;
+  overflow: hidden;
+  white-space: normal;
+
+  @include m.bp("phone") {
+    width: $position-width-phone;
+    min-width: $position-width-phone;
+    max-width: $position-width-phone;
+    padding-inline: var(--rh-space-1);
+  }
+}
+
+.position > span {
+  white-space: nowrap;
+
+  @include m.bp("phone") {
+    white-space: normal;
+  }
+}
+
+.position[data-state="not-received"] {
+  @include m.bp("phone") {
+    @include m.type("xs");
+  }
+}
+
+.table [data-col="driver"] {
+  position: sticky;
+  left: $position-width;
+  z-index: 1;
+  min-width: 8rem;
+  max-width: 16rem;
+  border-right: var(--rh-border-width) solid var(--rh-border);
+
+  @include m.bp("phone") {
+    left: $position-width-phone;
+    min-width: 6.5rem;
+    max-width: 8.5rem;
+  }
+}
+
+.table[data-position="false"] [data-col="driver"] {
+  left: 0;
+}
+
+.table thead [data-col="position"],
+.table thead [data-col="driver"] {
+  z-index: 3;
+}
+
+.table td[data-col="driving"],
+.table td[data-col="age"][data-kind="metadata"],
+.table td[data-col="age"][data-state="retained"] {
+  color: var(--rh-text-muted);
+}
+
+.old {
+  color: var(--rh-warn);
+}
+
+.table tbody tr {
+  outline: none;
+  cursor: pointer;
+
+  &:hover > * {
+    background: var(--rh-raised);
+  }
+
+  &[aria-selected="true"] > * {
+    background: var(--rh-selected);
+  }
+
+  &[aria-selected="true"] > :first-child {
+    box-shadow: inset var(--rh-selection-bar) 0 0 var(--rh-text);
+  }
+
+  &:focus-visible > * {
+    box-shadow:
+      inset 0 var(--rh-focus-width) 0 var(--rh-text),
+      inset 0 calc(-1 * var(--rh-focus-width)) 0 var(--rh-text);
+  }
+
+  &:focus-visible > :first-child {
+    box-shadow:
+      inset var(--rh-selection-bar) 0 0 var(--rh-text),
+      inset 0 var(--rh-focus-width) 0 var(--rh-text),
+      inset 0 calc(-1 * var(--rh-focus-width)) 0 var(--rh-text);
+  }
+
+  &:focus-visible > :last-child {
+    box-shadow:
+      inset calc(-1 * var(--rh-focus-width)) 0 0 var(--rh-text),
+      inset 0 var(--rh-focus-width) 0 var(--rh-text),
+      inset 0 calc(-1 * var(--rh-focus-width)) 0 var(--rh-text);
+  }
+
+  @include m.forced-colors {
+    &:focus-visible {
+      outline: var(--rh-focus-width) solid Highlight;
+      outline-offset: calc(-1 * var(--rh-focus-width));
+    }
+
+    &[aria-selected="true"] > :first-child {
+      border-left: var(--rh-selection-bar) solid Highlight;
+    }
+  }
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rh-space-2);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--rh-type-lg-weight);
+
+  &[data-kind="id"] {
+    max-width: 12rem;
+    font-family: var(--rh-font-mono);
+    font-weight: inherit;
+  }
+}
+
+.you {
+  flex: none;
+  padding: 0 var(--rh-space-1);
+  border: var(--rh-border-width) solid var(--rh-text);
+  border-radius: var(--rh-radius-sm);
+  color: var(--rh-text);
+  @include m.type("xs");
+}

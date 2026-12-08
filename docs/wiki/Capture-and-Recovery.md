@@ -27,11 +27,48 @@ Read [Validation and Limits](Validation-and-Limits.md) before you treat protocol
 
 In the local web application:
 
-1. Open **Local recorder**.
-2. Select the game and **Parquet - full game rate**.
-3. Select the player or all drivers.
+1. Open **Live** in the local app.
+2. Select the game and the **Native Parquet - source rate** engine.
+3. Select **Your car only** or **All drivers**.
 4. Set a session name and start recording.
-5. Drive, then select **Stop and analyse**.
+5. Drive, then select **Stop and save**.
+6. Open the saved recording from **Sessions** when you want to analyse it.
+
+Stop and save stays in Live. It refreshes the library without automatically opening a session.
+An existing analysis stays unchanged.
+Select **Open live preview in Analyse** to enter **Analyse** with the bounded actual preview.
+Capture continues. The preview is not the recording and has no export.
+Changing workspace views does not stop recording.
+
+## Monitor actual telemetry
+
+The lead loop is connect, check the receiver, record, monitor, save, and analyse.
+Service availability alone does not establish a game connection.
+Node binds UDP listeners when the server starts.
+It counts arriving datagrams and records their last arrival while recording is idle.
+Decoded channel monitoring currently requires recording.
+A listening port or arriving datagram does not establish valid telemetry or active capture.
+Check source identity and decoded channels after recording starts.
+
+Keep driver identity with each measurement.
+Another driver's missing controls or race position must remain unavailable.
+Do not infer race gaps or order from a partial stream.
+Some sources provide detailed driving channels only for the player.
+Offline channel availability does not establish live iRacing bridge support.
+
+Preview and storage have different purposes.
+The preview is bounded. It can show fewer updates than the source recording.
+Monitor retention must not change source files or exported recording data.
+Use the saved recording for a complete inspection.
+
+The live cockpit tracks each retained channel's own source or row clock and observed arrival age.
+A recent metadata packet must not make an old speed value appear fresh.
+Metadata-only batches wait until driving data arrives.
+Actual-F1 helper and integration checks cover this waiting state.
+A production browser check also verified waiting with one unchanged F1 24 session-history packet and zero decoded rows.
+The [live validation record](../revamp/LIVE-VALIDATION.md) gives the observed browser and recording checks.
+Earlier focused-workspace results remain separate.
+Real live sessions remain required for all three simulators. Windows bridge acceptance remains open.
 
 The hosted Pages analyser imports recordings.
 Live capture uses the local collector setup.
@@ -54,7 +91,11 @@ On Unix, SIGTERM uses it too.
 The collector stops UDP input, drains accepted packets, and completes the raw and Parquet files.
 
 The source rate is independent of the preview.
-The preview contains at most 22 actual rows, at most twice per second.
+The native collector retains the latest actual row for each participant and packet family, when available.
+It keeps at most 512 pending keys and drains them every 500 ms.
+One flush can emit several sample messages. Each serialized message is at most 128 KiB.
+The web server keeps its 256 KiB native IPC guard and forwards at most 512 rows per sample message.
+This coalesced preview is not a source-rate view. Raw and Parquet storage remain separate.
 
 ## Read the counters
 
@@ -64,9 +105,16 @@ The preview contains at most 22 actual rows, at most twice per second.
 | `rejected` | Datagrams rejected by size or decode checks. |
 | `dropped` | Datagrams that could not enter the writer queue. |
 | `rows` | Canonical telemetry rows appended to storage. |
+| `previewDropped` | Preview rows omitted because the key cache was full or a serialized row exceeded the preview message budget. |
 
 One packet can produce several driver rows, no rows, or only metadata.
 A row count is not a packet count or a count of updates for each channel.
+`previewDropped` is separate from writer-queue `dropped` and upstream packet loss.
+Replacing an earlier row for the same preview key is normal coalescing. It is not counted as a preview drop.
+Preview omissions do not remove rows already written to Parquet or original packets saved in the raw archive.
+The native and Node integration checks use unchanged actual F1 fixture packets.
+Separate browser checks cover the native all-driver and sampled-player flows.
+They do not establish continuous live-game acceptance for all three games.
 
 The queue holds at most 1,024 packets.
 A full queue stops capture with an error.

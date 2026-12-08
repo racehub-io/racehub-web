@@ -1,0 +1,87 @@
+@use "styles/mixins" as m;
+
+.segmented {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.group[data-variant="axis"],
+.group[data-variant="sort"] {
+  gap: 0;
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  background: var(--rh-inset);
+}
+
+.group[data-variant="nav"] {
+  gap: var(--rh-space-1);
+}
+
+.item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--rh-control-height);
+  margin: 0;
+  padding: 0 var(--rh-space-3);
+  border: 0;
+  border-bottom: var(--rh-nav-bar) solid transparent;
+  border-radius: 0;
+  color: var(--rh-text-muted);
+  background: transparent;
+  font-family: inherit;
+  @include m.type("md");
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--rh-motion-fast), border-color var(--rh-motion-fast);
+
+  @include m.focus-visible;
+  @include m.coarse-target(false);
+
+  &:not([aria-disabled="true"]):hover { color: var(--rh-text); }
+
+  @include m.forced-colors { border-bottom-color: Canvas; }
+
+  &[aria-checked="true"],
+  &[aria-current] {
+    border-bottom-color: var(--rh-text);
+    color: var(--rh-text);
+    font-weight: var(--rh-type-lg-weight);
+
+    @include m.forced-state(border-bottom-color);
+  }
+
+  &[aria-disabled="true"] {
+    color: var(--rh-text-faint);
+    cursor: not-allowed;
+
+    @include m.forced-colors { color: GrayText; }
+  }
+}
+
+.group[data-variant="axis"] .item,
+.group[data-variant="sort"] .item {
+  & + .item { border-left: var(--rh-border-width) solid var(--rh-border); }
+
+  &[aria-checked="true"]:not([aria-disabled="true"]),
+  &[aria-current]:not([aria-disabled="true"]) { background: var(--rh-selected); }
+}
+
+.reasons {
+  display: flex;
+  flex-direction: column;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}

@@ -5,7 +5,6 @@ import { configuredStore } from "./modules/store";
 import { UIProvider } from "./modules/context";
 import Root from "./Root";
 import "./index.scss";
-import "react-grid-layout/css/styles.css";
 
 const store = configuredStore();
 

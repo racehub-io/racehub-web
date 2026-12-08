@@ -1,0 +1,99 @@
+@use "styles/mixins" as m;
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--rh-layer-modal);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--rh-bg);
+  opacity: 0.72;
+}
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 85vh;
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-bottom: 0;
+  border-radius: var(--rh-radius-lg) var(--rh-radius-lg) 0 0;
+  color: var(--rh-text);
+  background: var(--rh-surface);
+  animation: slide-up var(--rh-motion-medium) both;
+
+  &:focus { outline: none; }
+  &:focus-visible { @include m.focus-ring(calc(var(--rh-focus-width) * -1)); }
+
+  @include m.bp("tablet", "up") {
+    max-width: 720px;
+  }
+}
+
+.sheet[data-variant="full"] {
+  height: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+
+  @include m.bp("tablet", "up") {
+    align-self: center;
+    height: auto;
+    max-height: calc(100vh - 2 * var(--rh-space-7));
+    border: var(--rh-border-width) solid var(--rh-control);
+    border-radius: var(--rh-radius-lg);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rh-space-2);
+  padding: var(--rh-space-3) var(--rh-space-3) var(--rh-space-3) var(--rh-space-4);
+  border-bottom: var(--rh-border-width) solid var(--rh-border);
+}
+
+.title {
+  margin: 0;
+  @include m.type("lg");
+  overflow-wrap: anywhere;
+}
+
+.close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--rh-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--rh-space-2);
+  padding: var(--rh-space-3) var(--rh-space-4);
+  border-top: var(--rh-border-width) solid var(--rh-border);
+}
+
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}

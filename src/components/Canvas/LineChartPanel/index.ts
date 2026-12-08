@@ -1,3 +1,1 @@
-import LineChartPanel from "./LineChartPanel.container";
-
-export { LineChartPanel };
+export { ChannelChart, DeltaChart } from "./ChartPanels";

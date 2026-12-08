@@ -89,8 +89,9 @@ An available lap label is not proof that every packet reached the recorder.
 | Input | Use | Important limit |
 | --- | --- | --- |
 | RaceHub version 1 JSON | Portable complete session | Bounded whole-file import |
-| Row JSON, NDJSON, CSV | Compatible recorded rows | Game and units must be known |
-| Gzip JSON | Compressed supported JSON | Expanded-size limit applies |
+| Row JSON, NDJSON (`.ndjson`, `.jsonl`), CSV | Compatible recorded rows | Game and units must be known |
+| Gzip of JSON, NDJSON, or CSV (`.gz`, `.csv.gz`) | Compressed supported text | Expanded-size limit applies. The browser must support gzip decompression |
+| JSON in a `.rhc` file | A `.rhc` file that contains JSON text | Binary `.rhc` archives are rejected |
 | Flat RaceHub `.pq` or `.parquet` | Column storage with lazy lap reads | Supported schema and row-group limits apply |
 | Legacy Python F1 Parquet | Earlier prefixed F1 columns | Known aliases and unit conversions only |
 | Python column or channel-series JSON | Earlier collector exports | Valid source times and consistent data |
@@ -123,7 +124,7 @@ Use export and import to move data between them.
 
 Recorder references need the original server and files.
 The hosted site reads imported files. It does not fetch local recorder references.
-The **Remove** action removes the browser entry. It does not delete recorder disk files.
+The **Remove from this browser** action removes the browser entry. It does not delete recorder disk files.
 
 ## Memory and size limits
 

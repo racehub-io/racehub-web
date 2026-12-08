@@ -1,0 +1,177 @@
+@use "styles/mixins" as m;
+
+.focused {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-3);
+  min-width: 0;
+  padding: var(--rh-space-4);
+  border: var(--rh-border-width) solid var(--rh-border);
+  border-radius: var(--rh-radius-md);
+  background: var(--rh-surface);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-2);
+  margin: 0;
+  @include m.type("lg");
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.yourCar {
+  padding: 0 var(--rh-space-1);
+  border: var(--rh-border-width) solid var(--rh-text);
+  border-radius: var(--rh-radius-sm);
+  @include m.type("xs");
+}
+
+.parts {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+}
+
+.part {
+  white-space: nowrap;
+}
+
+.lines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rh-space-2);
+  margin: 0;
+
+  @include m.bp("tablet") {
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  }
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.lineLabel {
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.lineValue {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.lineState {
+  color: var(--rh-text-muted);
+  @include m.type("xs");
+  @include m.numeric;
+}
+
+.line[data-state="retained"] .lineState {
+  color: var(--rh-warn);
+  white-space: nowrap;
+}
+
+.traceSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+  min-width: 0;
+}
+
+.traceHeading {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.trace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  margin: 0;
+  min-width: 0;
+}
+
+.traceSvg {
+  display: block;
+  width: 100%;
+}
+
+.tick line {
+  stroke: var(--rh-grid);
+  stroke-width: 1;
+}
+
+.tick text,
+.axisText {
+  fill: var(--rh-text-muted);
+  font-size: var(--rh-type-xs-size);
+  @include m.numeric;
+}
+
+.axis {
+  stroke: var(--rh-control);
+  stroke-width: 1;
+}
+
+.series {
+  color: var(--rh-series-1);
+
+  polyline {
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  circle {
+    fill: currentColor;
+  }
+}
+
+.caption,
+.traceEmpty {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("xs");
+}
+
+.details,
+.traceDisclosure {
+  margin-left: calc(-1 * var(--rh-space-2));
+}
+
+.detailList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+  margin: 0;
+  @include m.type("sm");
+
+  dt { color: var(--rh-text-muted); }
+  dd { margin: 0; overflow-wrap: anywhere; @include m.numeric; }
+}
+
+.id {
+  font-family: var(--rh-font-mono);
+}

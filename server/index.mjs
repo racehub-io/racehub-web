@@ -95,12 +95,14 @@ async function startLockedCollector(options, release, lockState) {
   let closed = false;
   const ports = {...options.ports};
   const status = () => ({
-    recording: Boolean(recording), simulator: recording?.metadata.simulator ?? null,
+    recording: Boolean(recording), recordingId: recording?.metadata.id ?? null, simulator: recording?.metadata.simulator ?? null,
     name: recording?.metadata.name ?? null, sampleCount: recording?.metadata.rowCount ?? 0,
     scope: recording?.metadata.scope ?? null, sampleHz: recording?.metadata.sampleHz ?? null,
     engine: recording?.kind ?? null, nativeAvailable: Boolean(native),
     captureRate: recording?.kind === 'native' ? 'source' : 'sampled',
     counters: recording?.counters ?? null,
+    lastPacketAt: recording?.kind === 'native' ? recording.metadata.lastPacketAt ?? null
+      : receivers[recording?.metadata.simulator]?.lastPacketAt ?? null,
     lastSampleAt: recording?.metadata.lastSampleAt ?? null, error: errorMessage,
     ports: {...ports}, receivers, limits: {maxRows: options.limits.maxRows, maxBytes: options.limits.maxBytes, minSampleHz: 1, maxSampleHz: 60, defaultSampleHz: 10, defaultScope: 'player'},
   });
@@ -373,14 +375,16 @@ async function startLockedCollector(options, release, lockState) {
                 host: options.udpHost, port: ports[value.simulator], name, scope}, event => {
                 if (event.event === 'ready') { ports[value.simulator] = event.port; receivers[value.simulator].listening = true; }
                 if (event.event === 'status') {
-                  current.counters = Object.fromEntries(['received', 'rejected', 'dropped', 'rows'].filter(key => Number.isSafeInteger(event[key]) && event[key] >= 0).map(key => [key, event[key]]));
+                  const observedAt = new Date().toISOString();
+                  if (Number.isSafeInteger(event.received) && event.received > (current.counters.received ?? 0)) current.metadata.lastPacketAt = observedAt;
+                  if (Number.isSafeInteger(event.rows) && event.rows > (current.counters.rows ?? 0)) current.metadata.lastSampleAt = observedAt;
+                  current.counters = Object.fromEntries(['received', 'rejected', 'dropped', 'rows', 'previewDropped'].filter(key => Number.isSafeInteger(event[key]) && event[key] >= 0).map(key => [key, event[key]]));
                   if (Number.isSafeInteger(event.rows) && event.rows >= 0) current.metadata.rowCount = event.rows;
-                  if (event.received > 0) current.metadata.lastSampleAt = new Date().toISOString();
                   if (typeof event.error === 'string' && event.error) errorMessage = event.error.slice(0, 240);
                   if (event.dropped > 0) errorMessage = 'The native queue overflowed. The capture counters report missing packets.';
                   sendStatus();
                 }
-                if (event.event === 'sample' && Array.isArray(event.rows)) sendEvent('sample', event.rows.slice(-22));
+                if (event.event === 'sample' && Array.isArray(event.rows)) sendEvent('sample', event.rows.slice(0, 512));
                 if (event.event === 'error') { const message = event.message ?? event.error; errorMessage = typeof message === 'string' ? message.slice(0, 240) : 'The native collector reported an error.'; sendStatus(); }
               });
               recording = current;

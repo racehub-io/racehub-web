@@ -1,6 +1,6 @@
 # Professional analysis
 
-RaceHub supports repeatable lap review with actual recorded telemetry.
+RaceHub leads locally with live recording and monitoring, then supports repeatable lap review.
 Its main strength is a complete path from source packets to a lap comparison.
 Retained files let you check the source measurements after the review.
 A driver, coach, or engineer can compare an observation with the source measurements.
@@ -8,6 +8,25 @@ The useful result is a review that another person can reproduce from the same fi
 
 Start with [Getting Started](Getting-Started.md) and [Analysis Workflow](Analysis-Workflow.md).
 Use [Data and Units](Data-and-Units.md) to interpret each channel.
+
+## Live session review
+
+Connect the simulator or bridge, check the receiver, and record before monitoring source values.
+Confirm the driver, channel, unit, and observation time.
+Keep unavailable position and gap fields unknown.
+Do not infer race order from a stream that lacks the required data.
+
+Retained sparse channels need their own age and source context.
+A fresh status packet does not make an earlier driving measurement current.
+Live preview remains bounded and separate from source-rate storage.
+After saving, use the durable recording for a detailed comparison and export.
+
+The cockpit and native-preview changes have a [local validation record](../revamp/LIVE-VALIDATION.md).
+It includes actual-F1 replay checks, recorded source values, per-channel stale state, and capture across view changes.
+Real live-session checks remain required for F1, iRacing, and rFactor 2.
+Windows bridge acceptance remains open.
+The earlier replay and parser measurements below remain separate from the new browser checks.
+Neither establishes continuous live-game acceptance.
 
 ## What makes the workflow useful
 
@@ -89,18 +108,18 @@ A higher packet rate does not create new lap observations between the source's l
 
 ## Choose the recording mode
 
-Use **Parquet - full game rate** for native capture.
+Use **Native Parquet - source rate** for native capture.
 The Rust process receives UDP directly and writes original packets and Parquet parts.
 It does not impose the sampled JSON row limit.
 Its bounded preview does not reduce the saved rate.
 
-Use **Sampled JSON** when that mode better fits the source format or a smaller recording.
-It defaults to the player at 10 samples per second.
+Use the **Sampled JSON** engine when it better fits the source format or a smaller recording.
+It defaults to your car at 10 rows per second.
 The selected whole-number rate can be from 1 to 60 per driver.
 The sampled collector stops at its row or byte limit.
 
-Choose player scope for focused driver review.
-Choose all drivers only when the source supplies the required data.
+Choose **Your car only** for focused driver review.
+Choose **All drivers** only when the source supplies the required data.
 More driver rows increase file size and the work needed for a selected view.
 The game still controls other drivers' privacy and channel availability.
 

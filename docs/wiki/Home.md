@@ -1,17 +1,25 @@
 # RaceHub project wiki
 
-RaceHub is a free, open source system for racing telemetry.
-It connects game data, local recording, durable files, and lap analysis.
+RaceHub is a free, open source system for live racing telemetry and recorded analysis.
+It connects game data, live monitoring, local recording, durable files, and lap analysis.
 F1, iRacing, and rFactor 2 use the same analysis application.
 No RaceHub account, subscription, or hosted data service is required.
 
-Use RaceHub to inspect driving inputs, compare laps, and examine recorded vehicle channels.
+Lead locally with **Live**: connect a source, check receiver health, record, monitor, and save.
+Then use **Sessions** and **Analyse** to inspect driving inputs and compare recorded laps.
+Pages starts with Sessions because it cannot receive game UDP.
 Keep your original recordings. Read the measurements and their limits before you draw a conclusion.
+
+The user selected this live-first direction.
+The new cockpit and sparse preview have local actual-F1 replay checks.
+Read the [product direction](../revamp/DIRECTION.md) and [live revision validation](../revamp/LIVE-VALIDATION.md).
+Live-game and Windows bridge acceptance remains open.
 
 ## Start here
 
 | Your task | Read |
 | --- | --- |
+| Connect, record, and monitor actual live telemetry | [Capture and recovery](Capture-and-Recovery.md) |
 | Install the application or import a recording | [Getting started](Getting-Started.md) |
 | Understand each repository and choose a tool | [Modules](Modules.md) |
 | Understand the recording and analysis paths | [Architecture](Architecture.md) |
@@ -41,6 +49,7 @@ flowchart LR
 ```
 
 The Rust collector records received packets at their source rate.
+The live monitor uses a bounded preview. Its rate does not set the stored rate.
 The Node collector provides sampled JSON capture.
 The browser supports both recording paths through portable files and a common lap model.
 The F1 client remains a reusable Node.js packet library.
@@ -71,6 +80,8 @@ The Node client supports more F1 formats.
 The [GitHub Pages analyser](https://racehub-io.github.io/racehub-web/#/analyser) is the file-analysis entry point after deployment.
 It cannot run the game recorder.
 The local application can record and analyse telemetry.
+The revised live interface requires actual live-session checks for F1, iRacing, and rFactor 2.
+Windows bridge acceptance remains open.
 Pages becomes available after a signed source push and a successful deployment workflow.
 Check the [deployment workflow](https://github.com/racehub-io/racehub-web/actions) for the revision you use.
 

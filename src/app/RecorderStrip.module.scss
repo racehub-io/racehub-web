@@ -1,0 +1,107 @@
+@use "styles/mixins" as m;
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--rh-space-3);
+  min-height: var(--rh-strip-height);
+  padding: 0 var(--rh-gutter);
+  border-bottom: var(--rh-border-width) solid var(--rh-border);
+  border-left: var(--rh-stripe) solid var(--rh-rec);
+  color: var(--rh-text);
+  background: var(--rh-surface);
+  @include m.type("sm");
+
+  &[data-tone="warn"] {
+    border-left-color: var(--rh-warn);
+    background: var(--rh-warn-fill);
+  }
+
+  &[data-confirm] {
+    flex-wrap: wrap;
+    padding-block: var(--rh-space-2);
+  }
+
+  @include m.bp("phone") {
+    gap: var(--rh-space-2);
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  @include m.numeric;
+
+  &[data-wrap] {
+    display: flex;
+    align-items: baseline;
+    padding-block: var(--rh-space-1);
+    white-space: normal;
+  }
+}
+
+.glyph {
+  margin-right: var(--rh-space-2);
+  color: var(--rh-rec);
+
+  [data-tone="warn"] & {
+    color: var(--rh-warn);
+  }
+}
+
+.lead {
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--rh-space-2);
+
+  @include m.bp("phone") {
+    gap: var(--rh-space-1);
+  }
+}
+
+.link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--rh-control-height);
+  padding: 0 var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  color: var(--rh-text);
+  background: var(--rh-raised);
+  text-decoration: none;
+  white-space: nowrap;
+  @include m.type("md");
+  @include m.focus-visible;
+  @include m.coarse-target;
+
+  &:hover {
+    border-color: var(--rh-control-hover);
+  }
+}
+
+.confirm {
+  flex-basis: 100%;
+}
+
+@include m.bp("tablet", "down") {
+  .desktopOnly {
+    @include m.visually-hidden;
+  }
+}
+
+@include m.bp("phone") {
+  .phoneHidden {
+    @include m.visually-hidden;
+  }
+}

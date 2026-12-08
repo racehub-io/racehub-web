@@ -1,208 +1,194 @@
-import React, { useMemo, useState } from "react";
-import { ParentSize } from "@visx/responsive";
-import { DOMAIN_SELECTION, TRIGGER_TOOLTIP } from "../../../modules/race/actions";
-import { useDispatch, useStore } from "../../../modules/context";
-import { Props } from "./LineChartPanel.types";
-import { axisValue, channelSegments, deltaSegments, finite, lapRows, nearestPoint, numericExtent, Point, recordedChannels, samplePoints } from "./analysis";
+import React, { useId, useMemo, useRef } from "react";
+import { axisDomain, labelWidth, positionTicks, valueDomain, valueTicks } from "../../../analysis/axisTicks";
+import type { Domain } from "../../../analysis/axisTicks";
+import { formatCount } from "../../../app/format";
+import { axisDetails } from "../../../analysis/channelInfo";
+import { isDot, lineEnd, linePath, linearScale, plotBox, spreadLabels } from "../../../analysis/chartGeometry";
+import { referenceFirst } from "../../../analysis/cursorReadout";
+import { lapChipText } from "../../../analysis/lapLabels";
+import { plotCopy } from "../../../analysis/plotCopy";
+import { rangeLabel } from "../../../analysis/rangeClamp";
+import { rangeStats, rangeStatsCopy, rangeStatsText } from "../../../analysis/rangeStats";
+import { useElementSize } from "../../../analysis/useElementSize";
+import { visiblePoints } from "../../../analysis/visiblePoints";
+import { seriesPalette } from "../../../styles/series";
+import { CursorOverlay } from "../CursorOverlay";
+import { CursorReadout } from "../CursorReadout";
+import { OffscreenPlaceholder } from "../OffscreenPlaceholder";
+import type { PlotProps, Props } from "./LineChartPanel.types";
+import type { Point } from "./analysis";
 import styles from "./LineChartPanel.module.scss";
 
-interface ChannelInfo { label: string; unit: string; percent?: boolean; discrete?: boolean }
+const axisTitleRoom = 18;
+const axisTitleMinWidth = 400;
+const endLabelRoom = 4;
+const endLabelGap = 16;
+const dotRoom = 5;
 
-const CHANNELS: Record<string, ChannelInfo> = {
-  speed: { label: "Speed", unit: "km/h" },
-  throttle: { label: "Throttle", unit: "%", percent: true },
-  brake: { label: "Brake", unit: "%", percent: true },
-  steer: { label: "Steering", unit: "ratio" },
-  steer_angle: { label: "Steering angle", unit: "°" },
-  gear: { label: "Gear", unit: "", discrete: true },
-  engine_rpm: { label: "Engine speed", unit: "rpm" },
-  lap_time: { label: "Lap time", unit: "ms" },
-  last_lap_time: { label: "Last lap time", unit: "ms" },
-  current_lap_time: { label: "Current lap time", unit: "s" },
-  previous_lap_time: { label: "Previous lap time", unit: "s" },
-  lap_distance: { label: "Lap distance", unit: "m" },
-  total_distance: { label: "Total distance", unit: "m" },
-  track_length: { label: "Track length", unit: "m" },
-  tyre_age: { label: "Tyre age", unit: "laps", discrete: true },
-  lap_number: { label: "Lap number", unit: "", discrete: true },
-  lap_valid: { label: "Lap invalid flag", unit: "state", discrete: true },
-  lap_invalid: { label: "Lap invalid flag", unit: "state", discrete: true },
-  car_position: { label: "Race position", unit: "", discrete: true },
-  drs: { label: "DRS", unit: "state", discrete: true },
-  pit_status: { label: "Pit status", unit: "state", discrete: true },
-  ers_deploy_mode: { label: "ERS mode", unit: "code", discrete: true },
-  tyre_compound: { label: "Tyre compound", unit: "code", discrete: true },
-};
+function valueExtent(series: PlotProps["series"], range: PlotProps["range"], zeroLine: boolean): Domain | undefined {
+  let low = Infinity;
+  let high = -Infinity;
+  series.forEach(entry => {
+    const stats = rangeStats(entry.segments, range);
+    if (stats.min !== undefined && stats.max !== undefined) {
+      low = Math.min(low, stats.min);
+      high = Math.max(high, stats.max);
+    }
+  });
+  if (zeroLine && low <= high) {
+    low = Math.min(low, 0);
+    high = Math.max(high, 0);
+  }
+  return low <= high ? [low, high] : undefined;
+}
 
-function channelDetails(parameter: string, simulator?: string): ChannelInfo {
-  if (CHANNELS[parameter]) return CHANNELS[parameter];
-  const label = parameter.replace(/_/g, " ").replace(/^./, value => value.toUpperCase());
-  let unit = "recorded units";
-  if (/^(?:tyres?|brakes?|engine|air|track).*temperature(?:_[a-z]{2})?$/.test(parameter)) unit = "°C";
-  else if (/^tyres?_pressure_[a-z]{2}$/.test(parameter)) unit = simulator === "iracing" ? "recorded units" : "psi";
-  else if (/^(?:tyres?_wear|tyres?_damage|brake_damage)_[a-z]{2}$/.test(parameter) && simulator === "f1") unit = "%";
-  else if (/^world_[xyz]$/.test(parameter)) unit = "m";
-  else if (/^g_(?:lateral|longitudinal|vertical)$/.test(parameter)) unit = "g";
-  else if (/^ers_.*(?:energy|harvested|deployed)/.test(parameter)) unit = "J";
-  else if (/^sector_[123]_time$/.test(parameter)) unit = "ms";
-  else if (parameter === "fuel_in_tank" || parameter === "fuel_capacity") unit = simulator === "f1" ? "kg" : simulator === "rfactor2" ? "L" : "recorded units";
-  else if (parameter === "clutch") return { label, unit: "%", percent: simulator === "rfactor2" || simulator === "iracing" };
-  return { label, unit, discrete: false, percent: false };
+function usePlotModel(props: PlotProps, width: number, height: number) {
+  const { series, info, extent, range, referenceId, styles: lapStyles, zeroLine, names } = props;
+  const domain = useMemo(() => axisDomain(extent, range), [extent, range]);
+  const yExtent = useMemo(() => valueExtent(series, range, Boolean(zeroLine)), [series, range, zeroLine]);
+  const yDomain = useMemo(() => valueDomain(yExtent, info), [yExtent, info]);
+  const yTicks = useMemo(() => yDomain ? valueTicks(yDomain, info) : [], [yDomain, info]);
+  const xTicks = useMemo(() => domain ? positionTicks(domain) : [], [domain]);
+  const yTitle = width >= axisTitleMinWidth;
+  const box = plotBox(width, height, labelWidth(yTicks.map(tick => tick.label)) + (yTitle ? axisTitleRoom : 0));
+  const drawn = useMemo(() => referenceFirst(series, referenceId).reverse().map(entry => ({
+    entry, style: lapStyles[entry.lap.lapId], segments: visiblePoints(entry.segments, range, box.width),
+  })), [series, referenceId, lapStyles, range, box.width]);
+  return { domain, yDomain, yTicks, xTicks, box, drawn, names, yTitle };
+}
+
+type PlotModel = ReturnType<typeof usePlotModel>;
+
+function usePaths(model: PlotModel, steps: boolean) {
+  const { domain, yDomain, box, drawn, names } = model;
+  return useMemo(() => {
+    if (!domain || !yDomain) return [];
+    const x = linearScale(domain, box.left, box.left + box.width);
+    const y = linearScale(yDomain, box.top + box.height, box.top);
+    const paths = drawn.map(({ entry, style, segments }) => {
+      const end = lineEnd(segments);
+      return {
+        lapId: entry.lap.lapId,
+        colour: style?.colour ?? seriesPalette[0],
+        dash: style?.dash ?? "",
+        width: style?.strokeWidth ?? 2,
+        reference: style?.reference ?? false,
+        label: lapChipText(entry.lap, style?.reference ?? false, names),
+        end: end ? { x: Math.min(x(end.x), box.left + box.width - endLabelRoom), y: y(end.y) } : undefined,
+        dots: segments.filter(points => isDot(points, x, y)).map(([point]: Point[]) => ({ x: x(point.x), y: y(point.y) })),
+        paths: segments.filter(points => !isDot(points, x, y)).map(points => linePath(points, x, y, steps)),
+      };
+    });
+    const ended = paths.flatMap(path => path.end ? [{ path, end: path.end }] : []);
+    const ys = spreadLabels(ended.map(({ end }) => end.y - 6), endLabelGap, box.top + 10, box.top + box.height);
+    const labels = new Map(ended.map(({ path, end }, index) => {
+      const start = end.x - labelWidth([path.label]) < box.left;
+      return [path.lapId, { x: start ? end.x + 6 : end.x, y: ys[index], anchor: start ? "start" as const : "end" as const }];
+    }));
+    return paths.map(path => ({ ...path, labelAt: labels.get(path.lapId) }));
+  }, [domain, yDomain, box.left, box.top, box.width, box.height, drawn, steps, names]);
+}
+
+function PlotSvg({ props, model, width, height }: { props: PlotProps; model: PlotModel; width: number; height: number }) {
+  const clipId = `plot-${useId().replace(/:/g, "")}`;
+  const dotClipId = `${clipId}-dots`;
+  const { domain, yDomain, yTicks, xTicks, box, yTitle } = model;
+  const paths = usePaths(model, Boolean(props.info.discrete));
+  if (!domain || !yDomain) return null;
+  const x = linearScale(domain, box.left, box.left + box.width);
+  const y = linearScale(yDomain, box.top + box.height, box.top);
+  return <svg className={styles.svg} width={width} height={height} role="img" aria-label={plotCopy.image(props.title, props.axis)}>
+    <defs>
+      <clipPath id={clipId}><rect x={box.left} y={box.top - 4} width={box.width} height={box.height + 8} /></clipPath>
+      <clipPath id={dotClipId}><rect x={box.left - dotRoom} y={box.top - dotRoom} width={box.width + dotRoom * 2} height={box.height + dotRoom * 2} /></clipPath>
+    </defs>
+    <rect className={styles.plotArea} x={box.left} y={box.top} width={box.width} height={box.height} />
+    {yTicks.map(tick => <g key={`y${tick.value}`}>
+      <line className={styles.grid} x1={box.left} x2={box.left + box.width} y1={y(tick.value)} y2={y(tick.value)} />
+      <text className={styles.tick} x={box.left - 6} y={y(tick.value) + 4} textAnchor="end">{tick.label}</text>
+    </g>)}
+    {xTicks.map(tick => <text key={`x${tick.value}`} className={styles.tick} x={x(tick.value)} y={box.top + box.height + 16}
+      textAnchor="middle">{tick.label}</text>)}
+    {props.zeroLine && <line className={styles.zero} x1={box.left} x2={box.left + box.width} y1={y(0)} y2={y(0)} />}
+    {yTitle && <text className={styles.axisTitle} transform={`translate(12 ${box.top + box.height / 2}) rotate(-90)`} textAnchor="middle">{props.title}</text>}
+    <text className={styles.axisTitle} x={box.left + box.width} y={box.top + box.height + 34} textAnchor="end">{axisDetails(props.axis).title}</text>
+    <g>
+      {paths.map(path => <g key={path.lapId} data-series="">
+        <g clipPath={`url(#${clipId})`}>{path.paths.map((d, index) => <path key={index} d={d} className={styles.line}
+          style={{ stroke: path.colour, strokeWidth: path.width, strokeDasharray: path.dash || undefined }} />)}</g>
+        <g clipPath={`url(#${dotClipId})`}>{path.dots.map((dot, index) => <circle key={`d${index}`} cx={dot.x} cy={dot.y}
+          r={path.reference ? 4 : 3} className={styles.dot} style={{ fill: path.colour }} />)}</g>
+      </g>)}
+    </g>
+    {paths.map(path => path.labelAt && <text key={`l${path.lapId}`} className={styles.endLabel} data-reference={path.reference || undefined}
+      x={path.labelAt.x} y={path.labelAt.y} textAnchor={path.labelAt.anchor}>{path.label}</text>)}
+  </svg>;
+}
+
+export function RangeStatsList({ props }: { props: PlotProps }) {
+  const rows = useMemo(() => referenceFirst(props.series, props.referenceId).map(entry => {
+    const stats = rangeStats(entry.segments, props.range);
+    return {
+      lapId: entry.lap.lapId, style: props.styles[entry.lap.lapId], count: formatCount(stats.count),
+      label: lapChipText(entry.lap, entry.lap.lapId === props.referenceId, props.names), text: rangeStatsText(stats, props.info),
+    };
+  }), [props.series, props.referenceId, props.range, props.info, props.names, props.styles]);
+  return <div className={styles.stats}>
+    <table className={styles.statsTable}>
+      <caption className={styles.statsTitle}>{plotCopy.statsTitle(rangeLabel(props.range, props.axis))}</caption>
+      <thead><tr>
+        <th scope="col" data-col="lap">{rangeStatsCopy.lap}</th>
+        <th scope="col">{rangeStatsCopy.min}</th>
+        <th scope="col">{rangeStatsCopy.max}</th>
+        <th scope="col">{rangeStatsCopy.mean}</th>
+        <th scope="col">{rangeStatsCopy.samples}</th>
+      </tr></thead>
+      <tbody>{rows.map(row => <tr key={row.lapId}>
+        <th scope="row" data-col="lap">
+          <svg className={styles.statsSwatch} viewBox="0 0 16 8" aria-hidden="true" focusable="false" data-series="">
+            <line x1="1" y1="4" x2="15" y2="4" style={{ stroke: row.style?.colour ?? seriesPalette[0] }} strokeDasharray={row.style?.dash || undefined} />
+          </svg>
+          {row.label}
+        </th>
+        {row.text.empty
+          ? <td colSpan={4} data-col="lap" data-empty="">{row.text.text}</td>
+          : <><td>{row.text.min}</td><td>{row.text.max}</td><td>{row.text.mean}</td><td>{row.count}</td></>}
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+function PlotFrame({ props }: { props: PlotProps }) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const sliderRef = useRef<HTMLDivElement>(null);
+  const { width, height } = useElementSize(frameRef);
+  const model = usePlotModel(props, width, height);
+  const tolerance = model.domain ? (model.domain[1] - model.domain[0]) / Math.max(1, model.box.width) * 4 : 0;
+  return <>
+    <div ref={frameRef} className={styles.plot} data-size={props.size}>
+      {width > 0 && height > 0 && <PlotSvg props={props} model={model} width={width} height={height} />}
+      {width > 0 && height > 0 && model.domain && <CursorOverlay box={model.box} width={width} height={height} domain={model.domain}
+        extent={props.extent} axis={props.axis} title={props.title} cursorMode={props.cursorMode} sliderRef={sliderRef}
+        onRange={props.onRange} onFocusToggle={props.onFocusToggle} onMessage={props.onMessage} />}
+      {model.domain && !model.yDomain && <p className={styles.plotMessage}>{rangeStatsCopy.empty}</p>}
+    </div>
+    <CursorReadout series={props.series} info={props.info} axis={props.axis} title={props.title} referenceId={props.referenceId}
+      names={props.names} tolerance={tolerance} sliderRef={sliderRef} />
+  </>;
+}
+
+function LoadedPlot({ props }: { props: Props }) {
+  const { load, ...rest } = props;
+  const series = useMemo(() => load(), [load]);
+  const plot: PlotProps = { ...rest, series };
+  return <>
+    <PlotFrame props={plot} />
+    <RangeStatsList props={plot} />
+  </>;
 }
 
 export function LineChartPanel(props: Props) {
-  const { dispatch } = useDispatch();
-  const { store } = useStore();
-  const { selectedLaps, selectedLapsColors, primaryLapId, domain, tooltipCoordinate, analysisAxis } = store;
-  const [dragStart, setDragStart] = useState<number | undefined>();
-  const [selectedChannel, setSelectedChannel] = useState(props.parameter);
-  const axis = analysisAxis === "time" ? "time" : "distance";
-  const axisUnit = axis === "time" ? "s" : "m";
-  const rowSets = useMemo(() => Object.values(selectedLaps).map(lap => ({
-    lap,
-    rows: lapRows(props.laps, lap),
-  })), [props.laps, selectedLaps]);
-  const channels = useMemo(() => props.brush ? [] : recordedChannels(rowSets.flatMap(entry => entry.rows)), [rowSets, props.brush]);
-  const parameter = selectedChannel === "steer" && !channels.includes("steer") && channels.includes("steer_angle") ? "steer_angle" : selectedChannel;
-  const channel: ChannelInfo = props.brush ? { label: "Lap delta", unit: "s", percent: false } :
-    channelDetails(parameter, store.selectedSession?.simulator);
-  const format = (value: number) => `${(channel.percent ? value * 100 : value).toFixed(channel.discrete ? 0 : 2)}${channel.unit ? ` ${channel.unit}` : ""}`;
-  const series = useMemo(() => {
-    const reference = rowSets.find(entry => entry.lap.lapId === primaryLapId);
-    return rowSets.map(entry => ({
-      id: entry.lap.lapId,
-      label: `${entry.lap.participant?.name || entry.lap.participantId} · Lap ${entry.lap.lapNumber === undefined ? entry.lap.lapId : entry.lap.lapNumber}${entry.lap.isComplete ? "" : " (partial)"}${entry.lap.isValid ? "" : " (invalid)"}`,
-      segments: props.brush ? (reference ? deltaSegments(entry.rows, reference.rows, axis) : []) :
-        channelSegments(entry.rows, axis, parameter),
-    })).map(entry => {
-      const total = entry.segments.reduce((count, points) => count + points.length, 0);
-      return { ...entry, drawn: entry.segments.map(points => samplePoints(points, Math.max(4, Math.floor(1600 * points.length / total)))) };
-    });
-  }, [rowSets, primaryLapId, props.brush, parameter, axis]);
-  const fullX = useMemo(() => numericExtent(rowSets.flatMap(entry => entry.rows.map(row => axisValue(row, axis)).filter(finite))), [rowSets, axis]);
-  const hasData = series.some(entry => entry.segments.length > 0);
-  const selectedRange = useMemo(() => !props.brush && domain && finite(domain.x0) && finite(domain.x1) && domain.x0 < domain.x1 ?
-    [domain.x0, domain.x1] : fullX && (fullX[0] === fullX[1] ? [fullX[0] - 0.5, fullX[1] + 0.5] : fullX), [props.brush, domain, fullX]);
-  const valueExtent = useMemo(() => {
-    const values = series.flatMap(entry => entry.segments.flatMap(points => points.filter(point =>
-      !selectedRange || point.x >= selectedRange[0] && point.x <= selectedRange[1]).map(point => point.y)));
-    return numericExtent(values) || numericExtent(series.flatMap(entry => entry.segments.flatMap(points => points.map(point => point.y))));
-  }, [series, selectedRange]);
-  const yPadding = valueExtent ? Math.max((valueExtent[1] - valueExtent[0]) * 0.05, valueExtent[0] === 0 ? 0.01 : Math.abs(valueExtent[0]) * 0.01) : 0;
-  const yRange = valueExtent ? [valueExtent[0] - yPadding, valueExtent[1] + yPadding] : undefined;
-  const cursor = finite(tooltipCoordinate) ? tooltipCoordinate : undefined;
-  const setRange = (start: number, end: number) => {
-    if (!fullX || !finite(start) || !finite(end)) return;
-    const x0 = Math.max(start, fullX[0]);
-    const x1 = Math.min(end, fullX[1]);
-    if (x0 < x1) dispatch({ type: DOMAIN_SELECTION, domain: { x0, x1 } });
-  };
-
-  if (!rowSets.length || !fullX || !selectedRange) {
-    return <p className={styles.empty} role="status">{!rowSets.length ? "Select a lap to graph telemetry." :
-      props.brush ? "Lap delta is unavailable. Select a reference lap with overlapping distance and lap time data." :
-      `${channel.label} is unavailable for the selected laps.`}</p>;
-  }
-
-  return <div className={styles.panel}>
-    {!props.brush && <div className={styles.controls}>
-      <label>Channel <select aria-label={`${props.title || props.parameter} channel`} value={channels.includes(parameter) ? parameter : ""}
-        onChange={event => setSelectedChannel(event.currentTarget.value)}>
-        {!channels.includes(parameter) && <option value="" disabled>{channel.label} - no recorded values</option>}
-        {channels.map(key => {
-          const details = channelDetails(key, store.selectedSession?.simulator);
-          return <option key={key} value={key}>{details.label}{details.unit ? ` (${details.unit})` : ""}</option>;
-        })}
-      </select></label>
-    </div>}
-    {props.brush && <div className={styles.controls}>
-      <strong>Lap delta (s)</strong>
-      <label>From ({axisUnit}) <input aria-label={`Start ${axisUnit}`} type="number" step="any"
-        value={domain?.x0 ?? fullX[0]} onChange={event => setRange(event.currentTarget.valueAsNumber, domain?.x1 ?? fullX[1])} /></label>
-      <label>To ({axisUnit}) <input aria-label={`End ${axisUnit}`} type="number" step="any"
-        value={domain?.x1 ?? fullX[1]} onChange={event => setRange(domain?.x0 ?? fullX[0], event.currentTarget.valueAsNumber)} /></label>
-      <button type="button" onClick={() => dispatch({ type: DOMAIN_SELECTION, domain: undefined })}>Reset range</button>
-    </div>}
-    <div className={styles.graph}>
-      {!hasData || !yRange ? <p className={styles.empty} role="status">{props.brush ?
-        "Lap delta is unavailable. Select a reference lap with overlapping distance and lap time data." :
-        `${channel.label} is unavailable for the selected laps.`}</p> : <ParentSize>{parent => {
-        const width = Math.max(parent.width, 1);
-        const height = Math.max(parent.height, 80);
-        const left = 56;
-        const top = 10;
-        const plotWidth = Math.max(width - left - 14, 1);
-        const plotHeight = Math.max(height - top - 25, 1);
-        const xScale = (x: number) => left + (x - selectedRange[0]) / (selectedRange[1] - selectedRange[0]) * plotWidth;
-        const yScale = (y: number) => top + plotHeight - (y - yRange[0]) / (yRange[1] - yRange[0]) * plotHeight;
-        const coordinate = (event: React.PointerEvent<SVGRectElement>) => {
-          const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
-          if (!bounds || !bounds.width) return undefined;
-          const ratio = Math.max(0, Math.min(1, ((event.clientX - bounds.left) / bounds.width * width - left) / plotWidth));
-          return selectedRange[0] + ratio * (selectedRange[1] - selectedRange[0]);
-        };
-        const clipId = `clip-${props.brush ? "delta" : props.parameter}`;
-        const path = (points: Point[]) => points.map((point, index) =>
-          index && channel.discrete && !props.brush ? `H${xScale(point.x)}V${yScale(point.y)}` :
-            `${index ? "L" : "M"}${xScale(point.x)},${yScale(point.y)}`).join(" ");
-        return <svg width={width} height={height} role="img" aria-label={`${channel.label} in ${channel.unit || "recorded values"} by ${axis === "time" ? "lap time in seconds" : "lap distance in metres"}`}>
-          <defs><clipPath id={clipId}><rect x={left} y={top} width={plotWidth} height={plotHeight} /></clipPath></defs>
-          {[0, 1, 2, 3, 4].map(index => {
-            const fraction = index / 4;
-            const y = yRange[0] + fraction * (yRange[1] - yRange[0]);
-            const x = selectedRange[0] + fraction * (selectedRange[1] - selectedRange[0]);
-            return <g key={index} className={styles.axis}>
-              <line x1={left} x2={left + plotWidth} y1={yScale(y)} y2={yScale(y)} />
-              <text x={left - 6} y={yScale(y) + 4} textAnchor="end">{(channel.percent ? y * 100 : y).toFixed(channel.discrete ? 0 : 1)}</text>
-              <text x={xScale(x)} y={top + plotHeight + 18} textAnchor="middle">{x.toFixed(1)} {axisUnit}</text>
-            </g>;
-          })}
-          <g clipPath={`url(#${clipId})`}>
-            {props.brush && domain && <rect x={xScale(domain.x0)} y={top} width={Math.max(0, xScale(domain.x1) - xScale(domain.x0))} height={plotHeight} fill="#387d7a" fillOpacity={0.3} />}
-            {series.map(entry => {
-              return entry.drawn.map((sampled, index) => {
-                const color = selectedLapsColors[entry.id] || "#ffffff";
-                return sampled.length === 1 ? <circle key={`${entry.id}-${index}`} cx={xScale(sampled[0].x)} cy={yScale(sampled[0].y)} r={3} fill={color} /> :
-                  <path key={`${entry.id}-${index}`} d={path(sampled)} stroke={color} strokeWidth={2} fill="none" />;
-              });
-            })}
-            {cursor !== undefined && <line x1={xScale(cursor)} x2={xScale(cursor)} y1={top} y2={top + plotHeight} stroke="white" strokeDasharray="4 4" />}
-          </g>
-          <rect x={left} y={top} width={plotWidth} height={plotHeight} fill="transparent" tabIndex={0}
-            role="slider" aria-label={`${channel.label} chart cursor`} aria-valuemin={selectedRange[0]} aria-valuemax={selectedRange[1]} aria-valuenow={cursor ?? selectedRange[0]}
-            onKeyDown={event => {
-              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-              event.preventDefault();
-              const step = (selectedRange[1] - selectedRange[0]) / 100;
-              dispatch({ type: TRIGGER_TOOLTIP, coordinate: Math.max(selectedRange[0], Math.min(selectedRange[1], (cursor ?? selectedRange[0]) + (event.key === "ArrowRight" ? step : -step))) });
-            }}
-            onPointerDown={event => {
-              const x = coordinate(event);
-              if (props.brush && x !== undefined) { setDragStart(x); event.currentTarget.setPointerCapture(event.pointerId); }
-            }}
-            onPointerMove={event => {
-              const x = coordinate(event);
-              if (x !== undefined) dispatch({ type: TRIGGER_TOOLTIP, coordinate: x });
-            }}
-            onPointerUp={event => {
-              const x = coordinate(event);
-              if (dragStart !== undefined && x !== undefined) setRange(Math.min(x, dragStart), Math.max(x, dragStart));
-              setDragStart(undefined);
-            }}
-            onPointerCancel={() => setDragStart(undefined)}
-            onPointerLeave={() => { if (dragStart === undefined) dispatch({ type: TRIGGER_TOOLTIP, coordinate: undefined }); }} />
-        </svg>;
-      }}</ParentSize>}
-    </div>
-    <div className={styles.legend} aria-live="polite">
-      {!props.brush && <span>{channel.label}{channel.unit ? ` (${channel.unit})` : ""}</span>}
-      {series.map(entry => {
-        const point = cursor === undefined ? undefined : entry.segments.map(points => nearestPoint(points, cursor)).filter((point): point is Point => point !== undefined)
-          .reduce<Point | undefined>((best, value) => !best || Math.abs(value.x - cursor) < Math.abs(best.x - cursor) ? value : best, undefined);
-        return <span key={entry.id} style={{ color: selectedLapsColors[entry.id] || "#ffffff" }}>
-          {entry.label}{point ? `: ${format(point.y)}` : entry.segments.length ? "" : ": unavailable"}
-        </span>;
-      })}
-    </div>
-  </div>;
+  return <OffscreenPlaceholder className={styles.frame}>
+    <LoadedPlot props={props} />
+  </OffscreenPlaceholder>;
 }

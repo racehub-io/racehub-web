@@ -89,8 +89,7 @@ From the Web repository:
 
 ```sh
 npm ci --ignore-scripts
-npm run check
-npm run build
+npm run verify
 npm run dev
 ```
 
@@ -103,6 +102,11 @@ For native work, build and test the Rust workspace separately.
 Set `RACEHUB_NATIVE_BINARY` before running optional native Web integration tests.
 Use recorded packets with a clear licence for public regression cases.
 Keep private acceptance data outside the repository.
+
+`npm run verify` runs types and tests, builds Pages, then builds the local application.
+The final output is ready for `npm start`.
+Run `npm run verify:recordings` only after you set its actual-recording paths and native executable.
+It rejects missing required inputs. A default test run can still skip optional recording cases.
 
 ## Static Pages build
 

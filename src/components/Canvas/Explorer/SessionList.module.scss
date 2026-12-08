@@ -1,0 +1,329 @@
+@use "styles/mixins" as m;
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-4);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-3);
+  min-width: 0;
+}
+
+.search {
+  min-width: 0;
+}
+
+.selects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--rh-space-2);
+  min-width: 0;
+
+  @include m.bp("phone") {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: var(--rh-space-2);
+  }
+}
+
+.filterSelect {
+  min-width: 0;
+}
+
+.filters {
+  min-width: 0;
+}
+
+.count {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--rh-border-width) solid var(--rh-border);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name name"
+    "line line"
+    "facts open"
+    "confirm confirm";
+  gap: var(--rh-space-1) var(--rh-space-3);
+  min-width: 0;
+  padding: var(--rh-space-3) var(--rh-space-3) var(--rh-space-3) calc(var(--rh-space-3) + var(--rh-selection-bar));
+  border-bottom: var(--rh-border-width) solid var(--rh-border);
+  transition: background-color var(--rh-motion-fast);
+
+  &:hover { background: var(--rh-inset); }
+
+  &[data-selected] {
+    background: var(--rh-selected);
+    box-shadow: inset var(--rh-selection-bar) 0 0 var(--rh-text);
+
+    @include m.forced-colors {
+      outline: var(--rh-focus-width) solid Highlight;
+      outline-offset: calc(var(--rh-focus-width) * -1);
+    }
+  }
+}
+
+.name {
+  grid-area: name;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rh-space-1) var(--rh-space-2);
+  min-width: 0;
+  margin: 0;
+  @include m.type("md");
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.rowButton {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--rh-text);
+  background: none;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after { @include m.focus-ring(calc(var(--rh-focus-width) * -1)); }
+  }
+
+  @include m.coarse-pointer {
+    min-height: 0;
+  }
+}
+
+.newMark {
+  flex: none;
+  padding: 0 var(--rh-space-1);
+  border: var(--rh-border-width) solid var(--rh-text-muted);
+  border-radius: var(--rh-radius-sm);
+  color: var(--rh-text);
+  @include m.type("xs");
+  text-transform: uppercase;
+}
+
+.rowLine {
+  grid-area: line;
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+  overflow-wrap: anywhere;
+}
+
+.rowFacts {
+  grid-area: facts;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: var(--rh-space-1) var(--rh-space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.metaLine {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+  overflow-wrap: anywhere;
+}
+
+.date {
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.rowActions {
+  grid-area: open;
+  position: relative;
+  z-index: 1;
+  align-self: center;
+}
+
+.rowConfirm {
+  grid-area: confirm;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding-top: var(--rh-space-2);
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rh-space-2);
+}
+
+.stateText {
+  margin: 0;
+  color: var(--rh-text-muted);
+}
+
+.stateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rh-space-2);
+}
+
+.linkButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--rh-control-height);
+  padding: 0 var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  color: var(--rh-text);
+  background: var(--rh-raised);
+  text-decoration: none;
+  transition: border-color var(--rh-motion-fast), background-color var(--rh-motion-fast);
+  @include m.coarse-target;
+
+  &:hover { border-color: var(--rh-control-hover); }
+  &:active { background: var(--rh-selected); }
+
+  @include m.forced-colors {
+    border-color: LinkText;
+  }
+}
+
+.helpLink {
+  padding-inline: var(--rh-space-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.recordingNow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rh-space-2) var(--rh-space-3);
+  min-width: 0;
+  padding: var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-border);
+  border-left: var(--rh-stripe) solid var(--rh-rec);
+  border-radius: var(--rh-radius-sm);
+  background: transparent;
+}
+
+.recordingText {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.recGlyph {
+  color: var(--rh-rec);
+  vertical-align: -2px;
+}
+
+.recorder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-3);
+  min-width: 0;
+  padding-top: var(--rh-space-4);
+  border-top: var(--rh-border-width) solid var(--rh-border);
+}
+
+.recorderHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rh-space-2);
+}
+
+.recorderHeading {
+  margin: 0;
+  @include m.type("md");
+  font-weight: var(--rh-type-lg-weight);
+
+  &:focus:not(:focus-visible) { outline: none; }
+}
+
+.recorderError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-2) var(--rh-space-3);
+}
+
+.recorderList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recorderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--rh-space-2) var(--rh-space-3);
+  min-width: 0;
+  padding: var(--rh-space-2) 0;
+
+  & + & { border-top: var(--rh-border-width) solid var(--rh-border); }
+}
+
+.recorderText {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+}
+
+.recorderName {
+  margin: 0;
+  @include m.type("md");
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}

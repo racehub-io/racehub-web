@@ -1,5 +1,112 @@
-.panel { display: flex; flex-direction: column; width: 100%; height: 100%; color: white; }
-.map { flex: 1; min-height: 80px; overflow: hidden; }
-.controls { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px; }
-.controls button { min-width: 28px; min-height: 28px; }
-.empty { padding: 12px; color: #c1cbe0; }
+@use "styles/mixins" as m;
+
+.slot {
+  min-width: 0;
+}
+
+.title {
+  &:focus { outline: none; }
+  &:focus-visible { @include m.focus-ring; }
+}
+
+.frame {
+  min-height: 320px;
+
+  @include m.bp("phone") {
+    min-height: 260px;
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+  min-width: 0;
+}
+
+.map {
+  height: 320px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--rh-radius-sm);
+  background: var(--rh-inset);
+
+  svg { display: block; }
+
+  @include m.bp("phone") {
+    height: 260px;
+  }
+}
+
+.path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+
+  &[data-dimmed] { stroke-opacity: 0.3; }
+}
+
+.rangePath {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.first {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.cursor {
+  stroke: var(--rh-cursor);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rh-space-1);
+
+  button {
+    min-width: var(--rh-control-height);
+    @include m.coarse-target;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rh-space-1) var(--rh-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--rh-text-muted);
+  @include m.type("xs");
+  @include m.numeric;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--rh-space-1);
+  }
+
+  svg {
+    width: 16px;
+    height: 8px;
+
+    line { fill: none; stroke-width: 3; }
+  }
+}
+
+.firstKey {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--rh-text-muted);
+  border-radius: 50%;
+}

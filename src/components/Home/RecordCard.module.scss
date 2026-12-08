@@ -1,0 +1,87 @@
+@use "styles/mixins" as m;
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-3);
+}
+
+.title {
+  margin: 0;
+  @include m.type("lg");
+}
+
+.lead {
+  margin: 0;
+  color: var(--rh-text-muted);
+}
+
+.receiver {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("xs");
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.state {
+  margin: 0;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rh-space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+  @include m.numeric;
+
+  &[data-tone="warn"] { color: var(--rh-warn); }
+}
+
+.glyph {
+  flex: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-2);
+  margin-top: auto;
+
+  @include m.bp("phone") {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--rh-control-height);
+  padding: 0 var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  color: var(--rh-text);
+  background: var(--rh-raised);
+  text-decoration: none;
+  transition: border-color var(--rh-motion-fast), background-color var(--rh-motion-fast);
+  @include m.coarse-target;
+
+  &:hover { border-color: var(--rh-control-hover); }
+  &:active { background: var(--rh-selected); }
+
+  @include m.forced-colors {
+    border-color: LinkText;
+  }
+}

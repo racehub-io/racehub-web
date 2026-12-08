@@ -28,6 +28,8 @@ export type LapTimes = {
 };
 
 export type TelemetryData = {
+  lapId?: string;
+  participantId?: string;
   ai_difficulty: number;
   air_temperate: number;
   anti_lock_brakes: number;

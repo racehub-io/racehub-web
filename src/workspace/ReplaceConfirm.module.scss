@@ -1,0 +1,31 @@
+@use "styles/mixins" as m;
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+  min-width: 0;
+  padding: var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  background: var(--rh-raised);
+}
+
+.message {
+  margin: 0;
+  @include m.type("md");
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-2);
+}
+
+.reason {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}

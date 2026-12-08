@@ -1,7 +1,8 @@
 # RaceHub - open source racing telemetry
 
-RaceHub is a free, open source application for racing telemetry analysis.
-Record a session, inspect the recorded channels, and compare your laps.
+RaceHub is a free, open source application for live racing telemetry and recorded analysis.
+Connect a simulator, check the receiver, record, and monitor actual telemetry.
+Save the recording, inspect its channels, and compare your laps.
 Use F1, iRacing, and rFactor 2 recordings in one local application.
 
 The local app needs no RaceHub account, subscription, or paid cloud service.
@@ -11,7 +12,11 @@ Read [Licence and contribution](#licence-and-contribution) for the source licenc
 
 Read the [project wiki](docs/wiki/Home.md) for the module map, architecture, capture and recovery, analysis workflow, units, and validation evidence.
 See [Professional analysis](docs/wiki/Professional-Analysis.md) for the tools that support detailed driver and engineering review.
+Read the [product direction](docs/revamp/DIRECTION.md), [research](docs/revamp/RESEARCH.md), [specification](docs/revamp/PRODUCT-SPEC.md), and [roadmap](docs/revamp/ROADMAP.md) for the workspace revision and proposed next phases.
+See [live revision validation](docs/revamp/LIVE-VALIDATION.md) for current local checks and open acceptance gates.
+The [earlier focused-workspace results](docs/revamp/VALIDATION.md) remain separate.
 
+- [Live recording and monitoring](#live-recording-and-monitoring)
 - [Use the hosted analyser](#use-the-hosted-analyser)
 - [Quick start](#quick-start)
 - [Enable full-rate Parquet recording](#enable-full-rate-parquet-recording)
@@ -26,6 +31,7 @@ See [Professional analysis](docs/wiki/Professional-Analysis.md) for the tools th
 ## What you can do
 
 - Record the player car or all available drivers.
+- Inspect actual live samples while recording. Keep preview and stored data separate.
 - Keep source-rate telemetry in Parquet through the native Rust collector.
 - Import existing RaceHub files, including legacy Python F1 `.pq` recordings.
 - Select laps and a reference lap. Compare speed, pedals, steering, gear, RPM, fuel, tyres, and other recorded numeric channels.
@@ -33,11 +39,33 @@ See [Professional analysis](docs/wiki/Professional-Analysis.md) for the tools th
 - Follow the cursor across charts. Use arrow keys to move the cursor.
 - Inspect the recorded track path when the source provides world coordinates.
 - Save sessions in a browser library. Export recordings or selected laps.
-- Move and resize panels. Keep the saved layout or reset it.
+- Add, remove, collapse, focus, and reorder channel charts. Keep the saved workspace or reset it.
 
 Channels depend on the source and its privacy settings.
 Unavailable channels stay absent. Partial laps remain marked as incomplete.
 The app uses actual recorded data. It does not generate example laps.
+
+## Live recording and monitoring
+
+The local application leads with **Live**.
+Use this loop: configure the game or bridge, check the receiver, start recording, monitor, stop and save, then analyse the saved session.
+The revised cockpit and sparse native-preview handling have actual-F1 replay and browser checks.
+The [current validation record](docs/revamp/LIVE-VALIDATION.md) gives the exact scope.
+
+Node binds the UDP listeners when the local server starts.
+It counts arriving datagrams and records their last arrival even while recording is idle.
+A listening port or arriving datagram does not establish valid game telemetry or active capture.
+Decoded channel monitoring currently requires recording.
+Check driver identity and available measurements after recording starts.
+Missing channels, positions, and race gaps stay unknown.
+Keep source time and per-channel arrival age separate from the overall last packet.
+
+Native storage keeps the received source rate. Sampled JSON keeps its selected rate.
+The bounded live preview does not set either storage rate.
+It is not an original-recording export.
+Use the saved session and its original files for a later review.
+F1, iRacing, and rFactor 2 still need actual live-session acceptance for the revised interface.
+The Windows bridge checks remain open.
 
 ## Use the hosted analyser
 
@@ -79,7 +107,7 @@ Keep the terminal open while you use the local recorder.
 The first install needs an internet connection.
 Local analysis and recording do not need a RaceHub service.
 
-To start with an existing recording, select **Import telemetry**.
+To start with an existing recording, select **Import files** in **Sessions**.
 Choose its game if the file does not identify it.
 You can analyse imported files without a recorder connection.
 No example telemetry is bundled into the application interface.
@@ -101,9 +129,14 @@ The server finds `../racehub-rust/target/release/aggregator` automatically.
 On Windows, it finds `aggregator.exe` in the same directory.
 If you use another build directory, set `RACEHUB_NATIVE_BINARY` to the full executable path before you start the web server.
 
-Select **Parquet - full game rate** in **Local recorder**.
+Open **Live**. Select **Native Parquet - source rate** as the engine.
 Select the game and drivers. Set a session name, then select **Start recording**.
-Use **Stop and analyse** to finish the files and add the recording to the browser library.
+Use **Stop and save** to finish the files and add the recording to the browser library.
+Saving does not open a session or leave Live. An existing analysis stays unchanged.
+Open the saved recording from **Sessions** when you want to analyse it.
+
+Select **Open live preview in Analyse** to inspect the latest preview rows while capture continues.
+The preview is not the recording and has no export.
 
 The native collector receives UDP directly.
 It writes source packets and Zstd Parquet parts at the received source rate.
@@ -178,24 +211,33 @@ HTTP control stays on loopback. Keep UDP capture off the public internet.
 
 ## Analyse a session
 
-1. Import a file or finish a local recording. For Parquet, select all parts from one recording together.
-2. Select laps from the lap list. Choose a reference lap and a colour for each lap.
-3. Select recorded channels in the chart controls.
-4. Choose distance or lap time for the horizontal axis.
-5. Drag across the delta chart, or enter a range, to inspect a section.
-6. Use the map controls to fit, move, or zoom the recorded path.
-7. Export the original recording or the selected laps.
+1. Open **Sessions**. Import a file or open a saved recording. For Parquet, select all parts from one recording together.
+2. In **Analyse**, select laps. Choose a reference lap and a colour for each lap.
+3. Start with Speed. Use **+ Add chart** or a preset in **View** to choose recorded channels.
+4. Remove, collapse, focus, or reorder charts to keep the review clear.
+5. Choose **Distance (m)** or **Lap time (s)** for the horizontal axis. Turn on **Delta to reference** when two selected laps share measured distance.
+6. Use **Range** to inspect a section, including a single lap. Drag on a chart to set it. Turn on **Track map** when the laps have a recorded path of world coordinates.
+7. Use **Export** in the Analyse header to export the original recording or selected laps.
+
+Use local **Live** to record and monitor a new session.
+Changing workspace views does not stop recording.
+Charts unmount in **Sessions** and **Live**. The library and recorder stay active.
+Saved charts that have no values for the selected laps stay hidden. Analyse names them and offers **Remove**.
+The new workspace replaces freeform panel movement and resizing.
+Version 2 saves chart choices and order. It does not save the current cursor or range.
+Old layout keys remain for rollback. Recording library data stays separate.
+A layout-change notice appears when an old layout exists and version 2 has not been saved.
 
 Delta uses the actual overlapping distance.
 It does not stretch different laps to make their endpoints match.
 Complete-lap finish accuracy still needs a separate acceptance test.
 
 Parquet views load only the selected lap samples.
-Use **Export selected laps JSON** or **Export selected laps CSV** for the current selection.
-Use **Export original Parquet** to retain the complete source parts.
+In **Export**, use **Selected laps as JSON** or **Selected laps as CSV** for the current selection.
+Use **Original Parquet parts** to retain the complete source parts with unchanged bytes.
 
-For separate JSON sessions from the same game and track, open one and select **Compare with open session** on the other.
-You can save that comparison or export it as JSON or CSV.
+For separate JSON sessions from the same game and track, open one and select **Compare with the open session** on the other.
+Select **Save comparison** to keep it, or export it as JSON or CSV.
 To compare separate Parquet recordings, first export the required laps as JSON and import those files.
 Original sessions remain separate.
 
@@ -216,8 +258,8 @@ The app does not upload them to a RaceHub service.
 For self-hosting, the collector files stay on your server and the browser library stays in the browser.
 
 Native lap reads need the recorder server and its files to remain available.
-Use **Load recorder sessions** to add disk recordings to another browser library.
-**Remove** deletes the browser entry. It does not delete the collector's disk files.
+Use **Add from recorder** in **Sessions** to add disk recordings to another browser library.
+**Remove from this browser** deletes the browser entry. It does not delete the collector's disk files.
 A browser library belongs to its site origin. Export and import when you change that origin.
 
 ### Supported imports and limits
@@ -314,7 +356,7 @@ Add your exact browser origin through `RACEHUB_ALLOWED_ORIGINS` when required.
 | JSON recording reaches its limit | Use a lower sample rate or native Parquet recording. |
 | Native Parquet samples cannot load | Start the recorder server and restore its original files at the saved location. |
 | Recording directory is in use | Stop the other collector. After a crash, wait at least 30 seconds before retrying. |
-| Browser library is missing | Use the same site origin. Import your exports or select **Load recorder sessions** for disk copies. |
+| Browser library is missing | Use the same site origin. Import your exports or select **Add from recorder** for disk copies. |
 
 ## Deploy to GitHub Pages
 
@@ -343,8 +385,7 @@ Do not upload collector files, credentials, or private recordings to the Pages a
 
 ```sh
 npm ci --ignore-scripts
-npm run check
-npm run build
+npm run verify
 npm run dev
 ```
 
@@ -355,6 +396,11 @@ The development server proxies the recorder API to port `8081`, or `RACEHUB_PORT
 For native integration tests, set `RACEHUB_NATIVE_BINARY` before `npm run check`.
 Some recording checks need optional local fixture paths and are skipped when those paths are absent.
 Private acceptance recordings are not distributed.
+
+`npm run verify` checks types and tests, builds Pages, then builds the local application.
+The final build leaves `dist` ready for `npm start`.
+Use `npm run verify:recordings` for acceptance tests after you set all required actual-recording paths and the native executable.
+That command rejects missing inputs instead of silently accepting those optional test skips.
 
 Tests use actual captured F1 packets.
 Local checks cover recording, stop and restart, request guards, file ranges, row values, lap identity, and delta bounds.

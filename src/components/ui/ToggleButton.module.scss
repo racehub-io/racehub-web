@@ -1,0 +1,28 @@
+@use "styles/mixins" as m;
+
+.toggle[aria-pressed="true"]:not([aria-disabled="true"]) {
+  border-color: var(--rh-text);
+  background: var(--rh-selected);
+
+  @include m.forced-state;
+}
+
+.mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.box {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.check {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

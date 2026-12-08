@@ -1,6 +1,8 @@
 # Analysis workflow
 
-Choose comparable laps. Then use the delta and recorded channels to examine one section at a time.
+After live recording, choose comparable laps.
+Use the delta and recorded channels to examine one section at a time.
+Imported recordings follow the same analysis workflow.
 
 [Wiki home](Home.md) | [Professional analysis](Professional-Analysis.md) | [Data and units](Data-and-Units.md)
 
@@ -20,13 +22,15 @@ A difference between two laps can have several causes.
 
 ## Open and select laps
 
-Open a session in **Session library**.
+Select a recording in **Sessions**. Then select **Open in Analyse**.
 Use the lap list to choose laps, colours, and a reference lap.
-Use **Chart axis** to select distance or lap time.
+Use **X axis** to select **Distance (m)** or **Lap time (s)**.
+Time order puts complete laps before partial segments.
+Partial durations stay labelled as recorded parts, not full-lap times.
 For Parquet, the worker reads the selected lap samples.
 Select fewer laps when a view reaches its memory limit.
 
-For separate JSON sessions from the same game and track, use **Compare with open session**.
+For separate JSON sessions from the same game and track, use **Compare with the open session**.
 The comparison keeps the original sessions separate.
 Save the comparison or export it before opening another session.
 For separate Parquet recordings, export the required laps as JSON first.
@@ -45,7 +49,8 @@ It does not stretch lap endpoints or extrapolate past recorded coverage.
 A missing delta can mean that distance or lap time is absent, ambiguous, or insufficient.
 A reset or reverse segment breaks the valid comparison range.
 
-Drag across the delta chart or enter a range to inspect a section in the charts.
+Use **Range** in the toolbar to inspect a section in one or more selected laps.
+Delta also supports drag selection and range inputs.
 Use the change in delta through the section to locate where time changes.
 Do not treat the curve alone as proof of the cause.
 
@@ -67,8 +72,18 @@ The current iRacing bridge has no world coordinates, so it has no map path.
 
 ## Choose channels
 
-The default charts show throttle, brake, steering, speed, gear, and engine speed.
-Select another recorded numeric channel in a chart control.
+Speed is the only default channel chart.
+Use **+ Add chart** to search the actual recorded channels.
+In **View**, choose **Driver inputs**, **Braking**, or **Powertrain** to open a small set of available channels.
+A preset replaces the current chart list.
+Select a chart title to replace its channel.
+Saved charts without values for the selected laps stay hidden. Analyse names them and offers **Remove**.
+Remove, collapse, focus, and reorder charts to keep the review clear.
+Collapse retains its channel choice and unmounts its chart content.
+Changing to Sessions or Live unmounts the analysis charts.
+The library and local recorder stay active.
+Turn on **Delta to reference** when two or more selected laps share measured distance.
+Turn on **Track map** when the selected laps have a recorded path of world coordinates.
 Fuel, tyre, wheel, suspension, and other channels depend on the source and permissions.
 The application does not create channels that a game or bridge did not send.
 
@@ -84,12 +99,14 @@ Display point reduction retains recorded extrema and leaves the source file unch
 
 ## Export and preserve the result
 
+Use **Export** in the Analyse header. It has the same items as **Export** in **Sessions**.
+
 | Export | Purpose |
 | --- | --- |
-| Original JSON | Preserve the portable session document |
-| Selected Parquet laps JSON | Move a selected comparison into another RaceHub session or tool |
-| Selected Parquet laps CSV | Inspect rows in a spreadsheet or analysis program |
-| Original Parquet | Keep every original part from the imported recording |
+| RaceHub JSON - normalized copy | Preserve the portable session document. It is not the original file |
+| Selected laps as JSON - converted rows | Move a selected comparison into another RaceHub session or tool |
+| Selected laps as CSV - converted rows | Inspect rows in a spreadsheet or analysis program |
+| Original Parquet parts - unchanged bytes | Keep every original part from the imported recording |
 
 For an opened Parquet recording, export the selected laps as JSON or CSV.
 For an opened JSON recording, the library exports the complete document or all its rows.
@@ -99,6 +116,11 @@ Keep all original Parquet parts together.
 Keep the native manifest and raw archives with the disk recording.
 Record the reference lap, selected range, units, and conditions with your analysis notes.
 The app does not provide an engineering report or shared review workspace.
+
+Chart choices and order are saved in version 2 workspace preferences.
+The current cursor and range are not saved there.
+There are no saved user-defined sections in this revision.
+The [roadmap](../revamp/ROADMAP.md) separates those proposals from current features.
 
 ## Avoid misleading conclusions
 

@@ -1,0 +1,60 @@
+@use "styles/mixins" as m;
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.skip {
+  position: absolute;
+  top: var(--rh-space-2);
+  left: var(--rh-space-2);
+  z-index: calc(var(--rh-layer-modal) + 1);
+  padding: var(--rh-space-2) var(--rh-space-3);
+  border-radius: var(--rh-radius-md);
+  color: var(--rh-on-primary);
+  background: var(--rh-text);
+  font-weight: var(--rh-type-lg-weight);
+  text-decoration: none;
+  @include m.visually-hidden-focusable;
+}
+
+.stack {
+  position: sticky;
+  top: 0;
+  z-index: var(--rh-layer-sticky);
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: var(--rh-content-max);
+  margin: 0 auto;
+  padding: 0 var(--rh-gutter) var(--rh-space-6);
+
+  &:focus { outline: none; }
+}
+
+.loading {
+  margin: 0;
+  padding: var(--rh-space-5) 0;
+  color: var(--rh-text-muted);
+}
+
+.failed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-4);
+  padding: var(--rh-space-5) 0;
+
+  h1 {
+    margin: 0;
+    @include m.type("2xl");
+  }
+}
+
+.announcer {
+  @include m.visually-hidden;
+}

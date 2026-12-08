@@ -1,0 +1,5 @@
+@use "styles/mixins" as m;
+
+.hidden {
+  @include m.visually-hidden;
+}

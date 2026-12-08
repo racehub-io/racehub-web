@@ -1,33 +1,73 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { routePath } from "../../app/routes";
+import { useLibraryCatalogue } from "../../library/useLibraryCatalogue";
+import { useRecorderSummary } from "../../recorder/useRecorder";
+import type { RecorderSummary } from "../../recorder/useRecorder";
+import { browserOnly } from "../../runtime";
+import { replaceWarning } from "../../workspace/openSlot";
+import { ReplaceConfirm } from "../../workspace/ReplaceConfirm";
+import { useOpenSession } from "../../workspace/useOpenSession";
+import { Button, StatusGlyph, uiCopy } from "../ui";
+import { AnalyseFileCard } from "./AnalyseFileCard";
+import { ProjectFooter } from "./ProjectFooter";
+import { RecordCard } from "./RecordCard";
+import { continueLine, entryCardOrder, entryCopy, libraryLine } from "./entryModel";
 import styles from "./Home.module.scss";
-import { browserOnly, licensingUrl, setupGuideUrl, sourceCodeUrl } from "../../runtime";
+
+const cardOrder = entryCardOrder(browserOnly);
+
+const useRecording: () => RecorderSummary | undefined = browserOnly ? () => undefined : useRecorderSummary;
+
+function useEntryLines() {
+  const catalogue = useLibraryCatalogue();
+  const recorder = useRecording();
+  const { state, openInAnalyse, lastOpenedId } = useOpenSession();
+  const [confirmId, setConfirmId] = useState<string>();
+  const resume = continueLine({ recorder, lastOpenedId: lastOpenedId(), catalogue });
+  const library = libraryLine(catalogue);
+  const open = (id: string) => {
+    if (replaceWarning(state, "open-library").kind === "none") openInAnalyse(id);
+    else setConfirmId(id);
+  };
+  const confirmOpen = () => {
+    const id = confirmId;
+    setConfirmId(undefined);
+    if (id) openInAnalyse(id);
+  };
+  return { resume, library, confirmId, open, confirmOpen, cancelOpen: () => setConfirmId(undefined) };
+}
+
+function EntryLines() {
+  const { resume, library, confirmId, open, confirmOpen, cancelOpen } = useEntryLines();
+  if (!resume && !library) return null;
+  return <div className={styles.lines}>
+    {resume && <div className={styles.line}>
+      <p className={styles.lineText}>{resume.text}</p>
+      <Button variant="secondary" onClick={() => open(resume.id)}>{entryCopy.openInAnalyse}</Button>
+      {confirmId === resume.id && <div className={styles.confirm}>
+        <ReplaceConfirm intent="open-library" onConfirm={confirmOpen} onCancel={cancelOpen} />
+      </div>}
+    </div>}
+    {library && <div className={styles.line}>
+      <p className={styles.lineText}>
+        {library.kind === "error" && <><StatusGlyph tone="failed" className={styles.failGlyph} /> <strong>{uiCopy.errorLead}</strong> </>}
+        {library.text}
+      </p>
+      <Link className={styles.action} to={routePath({ name: "sessions" })}>{entryCopy.goToSessions}</Link>
+    </div>}
+  </div>;
+}
 
 export function Home() {
-  return (
-    <main className={styles.localHome}>
-      <p className={styles.eyebrow}>FREE AND OPEN SOURCE</p>
-      <h1>Understand your laps.</h1>
-      <p>Analyse F1, iRacing, and rFactor 2 telemetry on your computer.</p>
-      <p>No account or RaceHub subscription is required.</p>
-      <p>Import a recording. Compare laps. Find where you gain and lose time.</p>
-      <Link className={styles.openAnalyser} to="/analyser">Open the analyser</Link>
-      <section aria-label="Local analysis">
-        <h2>Your recordings stay local.</h2>
-        <ul>
-          <li>{browserOnly ? "Imported files stay in this browser." : "Imported sessions stay in this browser. Native recordings stay on your recorder's disk."}</li>
-          <li>Export your recordings to keep a separate copy.</li>
-          <li>{browserOnly ? "Record telemetry with the local RaceHub tools. Then import your saved files here."
-            : "Use the optional native recorder to save Parquet files at the rate sent by the game."}</li>
-        </ul>
-        <p>{browserOnly ? "This hosted app analyses files. Use the local setup for offline access and telemetry recording."
-          : "Run RaceHub locally, or host the web app yourself. No cloud service is required."}</p>
-        {browserOnly && <p>Matching local source uses <code>telemetry/local-platform</code> until the pull requests merge.
-          The setup guide covers all three repositories.</p>}
-        <p><a href={setupGuideUrl}>Setup guide</a>{" · "}
-          <a href={sourceCodeUrl}>Source code</a>{" · "}
-          <a href={licensingUrl}>Licensing</a></p>
-      </section>
-    </main>
-  );
+  return <div className={styles.entry}>
+    <h1 className={styles.heading} data-route-heading tabIndex={-1}>{entryCopy.heading}</h1>
+    <div className={styles.cards}>
+      {cardOrder.map(id => id === "record"
+        ? <RecordCard key={id} className={styles.card} />
+        : <AnalyseFileCard key={id} className={styles.card} />)}
+    </div>
+    <EntryLines />
+    <ProjectFooter className={styles.footer} />
+  </div>;
 }

@@ -1,2 +1,1 @@
-import Explorer from "./Explorer.container";
-export { Explorer };
+export { Explorer } from "./Explorer";

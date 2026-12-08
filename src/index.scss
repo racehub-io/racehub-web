@@ -1,29 +1,160 @@
-@use "styles/colors.scss" as *;
+@use "sass:map";
+@use "sass:meta";
+@use "styles/tokens" as t;
+@use "styles/mixins" as m;
+
+:root {
+  color-scheme: dark;
+  @each $name, $value in t.$colors {
+    --rh-#{$name}: #{$value};
+  }
+  @each $name, $value in t.$series {
+    --rh-#{$name}: #{$value};
+  }
+  @each $name, $value in t.$fonts {
+    --rh-#{$name}: #{meta.inspect($value)};
+  }
+  @each $name, $value in t.$type {
+    --rh-type-#{$name}-size: #{map.get($value, "size")};
+    --rh-type-#{$name}-line: #{map.get($value, "line")};
+    --rh-type-#{$name}-weight: #{map.get($value, "weight")};
+    --rh-type-#{$name}: #{map.get($value, "weight")} #{map.get($value, "size")}/#{map.get($value, "line")} var(--rh-font-ui);
+  }
+  @each $name, $value in t.$space {
+    --rh-space-#{$name}: #{$value};
+  }
+  @each $name, $value in t.$radii {
+    --rh-radius-#{$name}: #{$value};
+  }
+  @each $name, $value in t.$lines {
+    --rh-#{$name}: #{$value};
+  }
+  @each $name, $value in t.$layout {
+    --rh-#{$name}: #{$value};
+  }
+  @each $name, $value in t.$heights {
+    --rh-#{$name}: #{$value};
+  }
+  --rh-motion-ease: #{t.$motion-ease};
+  @each $name, $value in t.$motion {
+    --rh-#{$name}: #{$value} #{t.$motion-ease};
+  }
+  @each $name, $value in t.$layers {
+    --rh-#{$name}: #{$value};
+  }
+  --rh-sticky-offset: 0px;
+
+  @include m.bp("tablet", "up") {
+    @each $name, $value in t.$layout-tablet-up {
+      --rh-#{$name}: #{$value};
+    }
+  }
+  @include m.bp("phone") {
+    @each $name, $value in t.$heights-phone {
+      --rh-#{$name}: #{$value};
+    }
+  }
+  @include m.coarse-pointer {
+    @each $name, $value in t.$heights-coarse {
+      --rh-#{$name}: #{$value};
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @each $name, $value in t.$motion {
+      --rh-#{$name}: 0ms;
+    }
+  }
+}
+
+* { box-sizing: border-box; }
+
+html {
+  scroll-behavior: auto;
+  scroll-padding-top: var(--rh-sticky-offset);
+}
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-    "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-    sans-serif;
+  color: var(--rh-text);
+  background: var(--rh-bg);
+  font-family: var(--rh-font-ui);
+  @include m.type("md");
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background-color: $color-blue2;
 }
 
-.react-resizable-handle {
-  cursor: nwse-resize;
-  background-color: $color-blue2;
-  width: 20px;
-  height: 20px;
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  border-radius: 5px;
-  background: url("./assets/resize.png") 0 0;
-  background-repeat: no-repeat;
-  background-size: contain;
+:where(code, kbd, samp, pre) { font-family: var(--rh-font-mono); }
+
+:where(table, time, output, data, progress, meter, svg text, input[type="number"], input[type="range"]) {
+  @include m.numeric;
 }
 
-.handle {
-  cursor: grab;
+:where(button, input, select, textarea) { font: inherit; }
+
+:where(button, select, input, textarea) {
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  color: var(--rh-text);
+  background: var(--rh-raised);
+}
+
+:where(button) {
+  padding: var(--rh-space-2) var(--rh-space-3);
+  cursor: pointer;
+}
+
+:where(button, select):where(:hover:not(:disabled, [aria-disabled="true"])) { border-color: var(--rh-control-hover); }
+
+:where(input, select, textarea) {
+  min-height: var(--rh-control-height);
+  padding: var(--rh-space-1) var(--rh-space-2);
+}
+
+:where(button, select, input, textarea):where(:disabled, [aria-disabled="true"]) {
+  @include m.disabled;
+}
+
+:where(a) {
+  color: var(--rh-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:focus-visible { @include m.focus-ring; }
+
+:where([data-route-heading]) {
+  width: fit-content;
+  max-width: 100%;
+}
+
+:where([data-route-heading]):focus:not(:focus-visible) { outline: none; }
+
+:where(button, select, summary) { touch-action: manipulation; }
+
+::selection {
+  color: var(--rh-text);
+  background: var(--rh-selected);
+}
+
+@include m.coarse-pointer {
+  button, select, input, summary { min-height: t.$target-coarse; }
+  :where(input, select, textarea) { font-size: t.$input-size-coarse; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@include m.forced-colors {
+  :focus-visible { outline-color: Highlight; }
+  :where([aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) {
+    border-color: Highlight;
+  }
+  :where([data-series], [data-series] *) { forced-color-adjust: none; }
 }

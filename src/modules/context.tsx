@@ -19,7 +19,9 @@ import {
   WS_NEW_STATUS,
   RECORDER_STATUS,
 } from "../modules/race/actions";
-import { Lap, Session } from "../types";
+import { Lap, Participant, Session } from "../types";
+import { assignSeriesColour, pruneSeriesColours } from "../analysis/seriesColours";
+import type { XRange } from "../analysis/types";
 
 export interface SelectedLaps {
   [lapId: string]: Lap;
@@ -36,13 +38,25 @@ interface State {
   selectedLapsColors: SelectedLapsColors;
   isParsing: boolean;
   user?: { uid?: string; displayName?: string; email?: string; photoURL?: string };
-  participants: any;
-  domain: any;
-  tooltipCoordinate: any;
-  primarySelectedLap: any;
+  participants: Participant[];
+  domain: XRange | undefined;
+  tooltipCoordinate: number | undefined;
+  primarySelectedLap: object;
   primaryLapId: string | undefined;
   wsStatus: number;
-  recorderInfo: any;
+  recorderInfo: unknown;
+}
+
+const hexColour = /^#[0-9a-f]{6}$/i;
+
+function livePreviewLap(laps: Lap[], preferredLapId?: unknown): Lap | undefined {
+  return laps.find(lap => lap.lapId === preferredLapId)
+    ?? [...laps].reverse().find(lap => lap.participant?.isPlayer) ?? laps[laps.length - 1];
+}
+
+function withColour(colours: SelectedLapsColors, lapId: string, preferred?: unknown): SelectedLapsColors {
+  const colour = typeof preferred === "string" && hexColour.test(preferred) ? preferred : assignSeriesColour(colours, Object.keys(colours));
+  return { ...colours, [lapId]: colour };
 }
 
 export const initialState: State = {
@@ -74,29 +88,30 @@ export function UIReducer(state: State, action: any): any {
     case SELECT_SESSION: {
       const { session } = action;
       const laps: Lap[] = session?.localLaps || [];
-      const firstLap = laps.find((lap: Lap) => lap.isComplete && lap.isValid) || (action.live ? laps[laps.length - 1] : undefined);
+      const firstLap = laps.find((lap: Lap) => lap.isComplete && lap.isValid) || (action.live ? livePreviewLap(laps, action.preferredLapId) : undefined);
       if (action.live && session?.uniqueSessionId === state.selectedSession?.uniqueSessionId) {
         const selectedLaps: SelectedLaps = {};
         for (const lap of laps) if (state.selectedLaps[lap.lapId]) selectedLaps[lap.lapId] = lap;
         if (!Object.keys(selectedLaps).length && firstLap) selectedLaps[firstLap.lapId] = firstLap;
         const primaryLapId = state.primaryLapId && selectedLaps[state.primaryLapId]
           ? state.primaryLapId : Object.keys(selectedLaps)[0];
-        return { ...state, selectedSession: session, selectedLaps, primaryLapId,
-          selectedLapsColors: { ...(firstLap ? { [firstLap.lapId]: "#67e8b1" } : {}), ...state.selectedLapsColors } };
+        const kept = pruneSeriesColours(state.selectedLapsColors, Object.keys(selectedLaps));
+        const selectedLapsColors = Object.keys(selectedLaps).reduce((colours, lapId) =>
+          colours[lapId] ? colours : withColour(colours, lapId), kept);
+        return { ...state, selectedSession: session, selectedLaps, primaryLapId, selectedLapsColors };
       }
       const selectedLaps: SelectedLaps = {};
-      const selectedLapsColors: SelectedLapsColors = {};
+      let selectedLapsColors: SelectedLapsColors = {};
       const saved = action.selection;
       if (Array.isArray(saved?.lapIds)) {
         for (const lap of laps) if (saved.lapIds.includes(lap.lapId)) {
           selectedLaps[lap.lapId] = lap;
-          const color = saved.colors?.[lap.lapId];
-          selectedLapsColors[lap.lapId] = typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) ? color : "#67e8b1";
+          selectedLapsColors = withColour(selectedLapsColors, lap.lapId, saved.colors?.[lap.lapId]);
         }
       }
       if (!Object.keys(selectedLaps).length && firstLap) {
         selectedLaps[firstLap.lapId] = firstLap;
-        selectedLapsColors[firstLap.lapId] = "#67e8b1";
+        selectedLapsColors = withColour(selectedLapsColors, firstLap.lapId);
       }
       return {
         ...state,
@@ -168,7 +183,8 @@ export function UIReducer(state: State, action: any): any {
       // unselect
       if (state.selectedLaps[lap.lapId]) {
         const { [lap.lapId]: _unused, ...selectedLaps } = state.selectedLaps;
-        let newState = { ...state, selectedLaps };
+        let newState = { ...state, selectedLaps,
+          selectedLapsColors: pruneSeriesColours(state.selectedLapsColors, Object.keys(selectedLaps)) };
 
         if (state.primaryLapId === lap.lapId) {
           newState.primaryLapId = Object.keys(selectedLaps)[0];
@@ -184,10 +200,7 @@ export function UIReducer(state: State, action: any): any {
         primaryLapId?: string;
       } = {
         selectedLaps: { ...state.selectedLaps, [lap.lapId]: lap },
-        selectedLapsColors: {
-          ...state.selectedLapsColors,
-          [lap.lapId]: ["#67e8b1", "#ffbf69", "#79b8ff", "#e9a7ff", "#ff8a95"][Object.keys(state.selectedLaps).length % 5],
-        },
+        selectedLapsColors: withColour(pruneSeriesColours(state.selectedLapsColors, Object.keys(state.selectedLaps)), lap.lapId),
       };
 
       // sets primary lap id
@@ -242,6 +255,7 @@ export const UIContext = React.createContext({
 
 export function UIProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = React.useReducer(UIReducer, initialState);
+  const value = React.useMemo(() => ({ state, dispatch }), [state]);
   React.useEffect(() => {
     const id = state.selectedSession?.uniqueSessionId;
     if (!id || id.startsWith("live-")) return;
@@ -251,7 +265,7 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
     } catch { /* Session files remain available when preference storage is full. */ }
   }, [state.selectedSession, state.selectedLaps, state.selectedLapsColors, state.primaryLapId, state.analysisAxis]);
   return (
-    <UIContext.Provider value={{ state, dispatch }}>
+    <UIContext.Provider value={value}>
       {children}
     </UIContext.Provider>
   );

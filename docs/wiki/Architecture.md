@@ -29,7 +29,11 @@ The diagram shows alternatives. It does not send the same UDP stream to two proc
 
 ### Native capture
 
-The Rust `aggregator` process owns the UDP socket.
+Node binds UDP listeners at local server startup.
+It counts datagrams and records their last arrival even while recording is idle.
+It does not decode or publish monitor rows in that idle state.
+Before native capture, Node releases the selected UDP port.
+The Rust `aggregator` process then owns that receiver.
 It receives packets, checks the selected protocol, and builds canonical rows.
 It writes original packets and Parquet parts to disk.
 The Node server starts the process, receives status, and requests a clean stop.
@@ -58,9 +62,9 @@ The chart display can reduce plotted points. The original recording stays intact
 | Module | Responsibility | Source |
 | --- | --- | --- |
 | Application entry and routes | Local browser routes or Pages hash routes | [Root](../../src/Root.tsx) |
-| Panel layout | Move, resize, and save analysis panels | [Canvas](../../src/components/Canvas/Canvas.tsx) |
+| Analysis workspace | Add, remove, collapse, focus, reorder, and save chart choices | [Canvas](../../src/components/Canvas/Canvas.tsx) |
 | Session library | Import, open, rename, compare, export, and remove browser entries | [Explorer](../../src/components/Canvas/Explorer/Explorer.tsx) |
-| Local recorder | Choose a source, recording mode, rate, and scope | [Recorder](../../src/components/Canvas/Recorder/Recorder.tsx) |
+| Live | Choose a source, engine, rate, and driver scope; check the receiver; record and monitor | [Recorder](../../src/components/Canvas/Recorder/Recorder.tsx) |
 | Session and lap controls | Select laps and a reference | [Session panel](../../src/components/Canvas/SessionPanel/SessionPanel.tsx) |
 | Charts and delta | Render recorded channels, a shared cursor, and distance comparisons | [Analysis functions](../../src/components/Canvas/LineChartPanel/analysis.ts) |
 | Track map | Display a path from recorded world coordinates | [Map panel](../../src/components/Canvas/MapPanel/MapPanel.tsx) |
@@ -75,14 +79,37 @@ The chart display can reduce plotted points. The original recording stays intact
 
 ## Local and hosted builds
 
+Live, Sessions, Analyse, and Help are separate routes: `/live`, `/sessions`, `/analyse`, and `/help`.
+The entry page at `/` offers recording first in the local build and file analysis first on Pages.
+The recorder provider and the open-session provider stay mounted above the routes.
+This preserves background recording and the selected reads of the open session.
+Charts mount only for available selected data. Collapsed charts unmount their content.
+The whole Analysis view unmounts on every other route.
+**Open live preview in Analyse** navigates to `/analyse?preview=live`.
+It changes the route without stopping the recorder stream.
+Saving a recording only refreshes the library. It does not open that session automatically.
+
+The new live cockpit uses bounded monitor state separate from durable recording storage.
+Retained values need per-channel source, packet-family, and arrival context.
+Its sparse native-preview handling is separate from the full Parquet and raw-writing path.
+The revised cockpit and preview path have [local actual-F1 validation evidence](../revamp/LIVE-VALIDATION.md).
+Live-game and Windows bridge acceptance remains open.
+
+Version 2 preferences store chart IDs, channels, order, collapsed state, and delta/map choices.
+The current cursor and range are not persisted.
+Old freeform-layout keys remain for rollback, separate from the recording library.
+The interface shows an upgrade notice when an old layout key exists but no version 2 preference has been saved.
+See the [product specification](../revamp/PRODUCT-SPEC.md) for the implemented scope and proposed work.
+
 | Property | Local build | GitHub Pages build |
 | --- | --- | --- |
 | Recording controls | Available when the local service runs | Hidden |
+| Entry page | Record from a game first | Analyse a file first |
 | Collector API | Local Node server | None |
-| Routes | `/analyser` | `/#/analyser` |
+| Routes | `/`, `/live`, `/sessions`, `/analyse`, `/help`; `/analyser` redirects to `/live` | `/#/`, `/#/sessions`, `/#/analyse`, `/#/help`; `/#/analyser` redirects to `/#/sessions` |
 | Parquet input | Imported files or recorder file ranges | Imported files |
-| Source and setup links | Repository guide | Deployed source revision |
-| Storage | Local recorder disk and browser origin | Browser origin |
+| Source and setup links | `VITE_RACEHUB_SOURCE_REF` when set, else the `telemetry/local-platform` branch | Deployed source revision |
+| Storage | Recorder disk and browser origin | Browser origin |
 
 The hosted page cannot start a native process or read a local recorder file reference.
 Export the original files locally. Then import them into the hosted page.

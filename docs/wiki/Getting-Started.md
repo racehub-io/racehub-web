@@ -1,7 +1,7 @@
 # Getting started
 
-Use imported files for the first analysis.
-Add the local recorder when you need game capture.
+Use the local application for live recording and monitoring.
+Use Pages or imported files for recorded analysis.
 
 [Wiki home](Home.md) | [Modules](Modules.md) | [Troubleshooting](Troubleshooting.md)
 
@@ -17,16 +17,34 @@ The first dependency install needs internet access.
 The installed local application does not need a RaceHub service.
 The games keep their own access requirements.
 
+## Record and monitor locally
+
+The local application opens **Live**.
+Select the simulator and storage mode. Configure the game's UDP output or required bridge.
+Check the local service, bound port, destination, and arriving traffic.
+Node listens and counts datagrams before recording starts.
+Start recording to enable decoded channel monitoring.
+A bound port or arriving datagram does not establish valid telemetry or active capture.
+Confirm driver identity and available measurements before using displayed values.
+The revised cockpit and sparse native preview have local actual-F1 replay checks.
+Read [Live revision validation](../revamp/LIVE-VALIDATION.md) before extending those results to another simulator or session state.
+
+Use **Stop and save** to complete the recording.
+It stays in Live and updates the library. Open a saved item explicitly in **Sessions**.
+Use **Analyse** for detailed lap comparison after recording.
+The bounded preview does not replace saved files or set the recording rate.
+See [Capture and recovery](Capture-and-Recovery.md) for source setup and counters.
+
 ## Analyse an existing file
 
 After Pages deployment, open the [hosted analyser](https://racehub-io.github.io/racehub-web/#/analyser).
 You can also use the local application below.
 
-1. Select **Import telemetry**.
-2. Select the game if the file does not identify it.
+1. Select **Import files** in **Sessions**.
+2. In the import dialog, choose the game if the file does not name it.
 3. For one native recording, select all its `.parquet` parts together.
 4. For JSON, CSV, NDJSON, or gzip JSON, select one file.
-5. Select a lap. Choose channels in the charts.
+5. Select **Open in Analyse**. Select a lap. Use **+ Add chart** to choose channels.
 6. Export a copy before you clear browser data.
 
 Do not select parts from different recordings together.
@@ -73,9 +91,11 @@ The server finds the sibling release executable.
 On Windows, the executable is `aggregator.exe`.
 Set `RACEHUB_NATIVE_BINARY` to its full path if your build is elsewhere.
 
-In **Local recorder**, select **Parquet - full game rate**.
+Open **Live**. Select **Native Parquet - source rate** as the engine.
 Select the game and driver scope. Enter a session name.
-Select **Start recording**. Then select **Stop and analyse** when capture ends.
+Select **Start recording**. Then select **Stop and save** when capture ends.
+Saving stays in Live. An existing analysis stays unchanged. Open the saved recording from **Sessions** when needed.
+**Open live preview in Analyse** shows the latest preview rows in **Analyse** while recording continues.
 Read [Capture and recovery](Capture-and-Recovery.md) before a long session.
 
 ## Connect the game

@@ -1,46 +1,29 @@
 import React from "react";
-import { SELECT_COLOR, SELECT_PRIMARY_LAP, TRIGGER_LAP_SELECTION } from "../../../../modules/race/actions";
-import { useDispatch, useStore } from "../../../../modules/context";
+import { lapLabel } from "../../../../analysis/lapLabels";
+import { lapRowName } from "../../../../analysis/lapStates";
 import { Props } from "./LapSelector.types";
 import styles from "./LapSelector.module.scss";
 
-function duration(seconds: number) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "Time not recorded";
-  const millis = Math.round(seconds * 1000);
-  return `${Math.floor(millis / 60000)}:${String(Math.floor(millis / 1000) % 60).padStart(2, "0")}.${String(millis % 1000).padStart(3, "0")}`;
-}
+export const lapRowCopy = { selected: "Selected", reference: "Ref" } as const;
 
-export function LapSelector({ lap, lapNumber }: Props) {
-  const { store } = useStore();
-  const { dispatch } = useDispatch();
-  const selected = !!store.selectedLaps[lap.lapId];
-  const name = lap.participant?.name || "Driver not recorded";
-  const lapLabel = lapNumber === undefined ? "Lap number not recorded" : `Lap ${lapNumber}`;
-  const label = `${name}, ${lapLabel.toLowerCase()}`;
-  return (
-    <div className={styles.localLap}>
-      <button type="button" aria-pressed={selected} aria-label={`Select ${label}`}
-        className={selected ? styles.selectedLap : styles.selectLap}
-        onClick={() => dispatch({ type: TRIGGER_LAP_SELECTION, lap })}>
-        <span>{lapLabel} - {name}</span>
-        <strong>{!lap.isComplete && "Recorded part: "}{duration(lap.isComplete && lap.lapTime !== undefined ? lap.lapTime / 1000 : lap.endTime - lap.startTime)}</strong>
-        {[lap.sector1Time, lap.sector2Time, lap.sector3Time].some(value => value !== undefined) &&
-          <span>{[lap.sector1Time, lap.sector2Time, lap.sector3Time].map((value, index) =>
-            `S${index + 1}: ${value === undefined ? "not recorded" : duration(value / 1000)}`).join(" · ")}</span>}
-        {!lap.isComplete && <span>Incomplete</span>}
-        {!lap.isValid && <span>Invalid</span>}
-        {lap.isInLap && <span>In lap</span>}
-        {lap.isOutLap && <span>Out lap</span>}
-      </button>
-      {selected && <div className={styles.lapControls}>
-        <button type="button" aria-pressed={store.primaryLapId === lap.lapId}
-          onClick={() => dispatch({ type: SELECT_PRIMARY_LAP, primaryLapId: lap.lapId })}>
-          {store.primaryLapId === lap.lapId ? "Reference lap" : "Use as reference"}
-        </button>
-        <label>Colour <input type="color" aria-label={`Colour for ${label}`}
-          value={store.selectedLapsColors[lap.lapId] || "#67e8b1"}
-          onChange={e => dispatch({ type: SELECT_COLOR, lapId: lap.lapId, color: e.target.value })} /></label>
-      </div>}
-    </div>
-  );
+export function LapSelector({ lap, names, top, height, selected, reference, active, state, style, position, setSize, optionRef, onToggle,
+  onKeyDown, onFocus }: Props) {
+  const details = [state.validityText, ...state.pitTexts].filter((text): text is string => Boolean(text));
+  return <div ref={optionRef} role="option" aria-selected={selected} aria-posinset={position} aria-setsize={setSize}
+    aria-label={lapRowName(lap, state, { selected, reference }, names)} tabIndex={active ? 0 : -1}
+    className={styles.lap} data-selected={selected || undefined} style={{ top, height }}
+    onClick={onToggle} onKeyDown={onKeyDown} onFocus={onFocus}>
+    <span className={styles.lapHeading}>
+      {selected && style && <svg className={styles.swatch} viewBox="0 0 16 8" aria-hidden="true" focusable="false" data-series="">
+        <line x1="1" y1="4" x2="15" y2="4" style={{ stroke: style.colour }} strokeDasharray={style.dash || undefined} />
+      </svg>}
+      <span className={styles.label}>{lapLabel(lap)}</span>
+      {reference && <span className={styles.ref}>{lapRowCopy.reference}</span>}
+      {selected && <span className={styles.selectedWord}>{lapRowCopy.selected}</span>}
+    </span>
+    <span className={styles.meta}>
+      <span className={styles.time}>{state.timeText}</span>
+      {details.map(text => <span key={text} className={styles.flag}>{text}</span>)}
+    </span>
+  </div>;
 }

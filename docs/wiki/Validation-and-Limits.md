@@ -4,6 +4,17 @@ RaceHub has local tests with actual recordings and packet replays.
 Some live simulator acceptance tests remain open.
 Use the evidence for the exact revision and workflow that you need.
 
+## Live-first scope update - 17 October 2026
+
+The user selected live recording and race monitoring as the local lead workflow.
+The new cockpit, per-channel age state, and revised native preview have local actual-F1 checks.
+Helper and integration tests cover metadata-only waiting.
+A production browser check also verified waiting with one unchanged F1 24 session-history packet, zero rows, and no invented drivers.
+Earlier recorded-analysis, replay, and static-hosting results remain separate.
+Real live sessions remain required for all three simulators. Windows iRacing and rFactor 2 checks remain open.
+Read [Live revision validation](../revamp/LIVE-VALIDATION.md) for the new result boundaries.
+The paired live branches remain local, uncommitted, and unpublished.
+
 [Wiki home](Home.md) | [Professional analysis](Professional-Analysis.md) | [Capture and recovery](Capture-and-Recovery.md)
 
 ## Implementation and publication

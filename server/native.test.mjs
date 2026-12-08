@@ -24,6 +24,8 @@ test('real native capture survives stop, restart, and checked HTTP ranges', {ski
   const options = configuration([], {RACEHUB_PORT: '0', RACEHUB_F1_PORT: '0', RACEHUB_IRACING_PORT: '0',
     RACEHUB_RFACTOR2_PORT: '0', RACEHUB_DATA_DIR: directory, RACEHUB_NATIVE_BINARY: binary});
   const sender = dgram.createSocket('udp4');
+  const eventsAbort = new AbortController();
+  let eventReader;
   let collector;
   try {
     collector = await startCollector(options);
@@ -35,6 +37,21 @@ test('real native capture survives stop, restart, and checked HTTP ranges', {ski
       assert.equal(response.status, 200, await response.clone().text());
       return response.json();
     };
+    const sampleBatches = [];
+    const events = await fetch(base + '/api/events', {signal: eventsAbort.signal});
+    eventReader = (async () => {
+      const decoder = new TextDecoder();
+      let pending = '';
+      for await (const chunk of events.body) {
+        pending += decoder.decode(chunk, {stream: true});
+        let end;
+        while ((end = pending.indexOf('\n\n')) !== -1) {
+          const event = pending.slice(0, end); pending = pending.slice(end + 2);
+          if (event.startsWith('event: sample\n')) sampleBatches.push(JSON.parse(event.slice(event.indexOf('data: ') + 6)));
+        }
+      }
+    })();
+    eventReader.catch(() => {});
     const started = await api('/api/recording/start', {simulator: 'f1', engine: 'native', scope: 'all', name: 'Recorded F1 24 packets'});
     assert.equal(started.engine, 'native');
     assert.equal(started.captureRate, 'source');
@@ -43,11 +60,32 @@ test('real native capture survives stop, restart, and checked HTTP ranges', {ski
     const session = source.find(record => record.parsed.m_header.m_packetId === 6).parsed.m_header.m_sessionUID;
     const packets = source.filter(record => record.parsed.m_header.m_sessionUID === session)
       .sort((a, b) => a.parsed.m_header.m_sessionTime - b.parsed.m_header.m_sessionTime);
+    const metadata = packets.find(record => record.packetID === 'sessionHistory');
+    await new Promise((resolve, reject) => sender.send(Buffer.from(metadata.message.data ?? metadata.message), started.ports.f1, '127.0.0.1', error => error ? reject(error) : resolve()));
+    await eventually(() => collector.status().counters?.received === 1);
+    assert.ok(collector.status().lastPacketAt);
+    assert.equal(collector.status().lastSampleAt, null);
+    assert.equal(collector.status().sampleCount, 0);
     for (const packet of packets) {
       const bytes = Buffer.from(packet.message.data ?? packet.message);
       await new Promise((resolve, reject) => sender.send(bytes, started.ports.f1, '127.0.0.1', error => error ? reject(error) : resolve()));
     }
     await eventually(() => collector.status().sampleCount > 0);
+    await eventually(() => sampleBatches.some(rows => rows.length > 22));
+    const preview = sampleBatches.flat();
+    const telemetry = packets.find(record => record.packetID === 'carTelemetry');
+    const measured = preview.find(row => row.packetId === 6 && row.carIndex === telemetry.parsed.m_header.m_playerCarIndex);
+    assert.ok(measured);
+    assert.equal(measured.speed, telemetry.parsed.m_carTelemetryData[measured.carIndex].m_speed);
+    assert.equal(measured.sessionTime, telemetry.parsed.m_header.m_sessionTime);
+    assert.ok(preview.some(row => row.packetId === 7));
+    assert.ok(sampleBatches.every(rows => rows.length <= 512 && Buffer.byteLength(JSON.stringify(rows)) <= 128 * 1024));
+    const idle = collector.status();
+    assert.ok(idle.lastSampleAt);
+    await delay(1100);
+    assert.equal(collector.status().lastPacketAt, idle.lastPacketAt);
+    assert.equal(collector.status().lastSampleAt, idle.lastSampleAt);
+    assert.deepEqual(collector.status().counters, idle.counters);
     assert.deepEqual((await api('/api/sessions')).sessions, []);
     const duplicate = await fetch(base + '/api/recording/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({simulator: 'f1', engine: 'native'})});
@@ -106,6 +144,7 @@ test('real native capture survives stop, restart, and checked HTTP ranges', {ski
     try { await new Promise((resolve, reject) => { probe.once('error', reject); probe.bind(next.ports.f1, '127.0.0.1', resolve); }); }
     finally { probe.close(); }
   } finally {
+    eventsAbort.abort(); await eventReader?.catch(() => {});
     sender.close(); await collector?.close(); await rm(directory, {recursive: true, force: true});
   }
 });

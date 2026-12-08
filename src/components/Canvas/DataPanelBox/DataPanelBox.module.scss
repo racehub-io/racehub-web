@@ -1,33 +1,23 @@
-@use "styles/colors.scss" as *;
+@use "styles/mixins" as m;
 
 .dataPanelBox {
-  position: relative;
-  border-radius: 10px;
-  background: $color-blue1;
+  min-width: 0;
+  scroll-margin-top: var(--rh-sticky-offset);
+}
+
+.content {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  height: 100%;
-  width: 100%;
+  gap: var(--rh-space-2);
+  min-width: 0;
 }
-.title {
-  color: $color-white;
-  position: absolute;
-  inset: 0 0 auto;
-  height: 45px;
+
+.subtitle {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  background: #1b2337;
-  font-size: 14px;
-  letter-spacing: 1px;
-  user-select: none;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+
+  p { margin: 0; }
 }
-.content {
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  &:focus-visible { outline: 2px solid #67e8b1; outline-offset: -2px; }
-}
-.titleHeader { margin-top: 45px; }
