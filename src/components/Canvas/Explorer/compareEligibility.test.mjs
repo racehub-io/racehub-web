@@ -41,7 +41,10 @@ const vegas = normalizeSession({rows: decode(fixtures[2025]), name: 'F1 2025 fil
 const keepBoth = normalizeSession({...vegas.document, id: randomUUID()});
 const brazil = normalizeSession({rows: decode(fixtures[2024]), name: 'F1 2024 file order'}, 'f1');
 const noTrack = normalizeSession({rows: decode(sessionTimeOrder(fixtures[2024])), name: 'F1 2024 replay order', id: randomUUID()}, 'f1');
-const otherGame = normalizeSession({rows: decode(fixtures[2025]).map(({simulator, ...row}) => row), name: 'Game chosen on import',
+const otherGame = normalizeSession({rows: decode(fixtures[2025]).map(({...row}) => {
+    delete row.simulator;
+    return row;
+  }), name: 'Game chosen on import',
   id: randomUUID()}, 'rfactor2');
 
 test('same game and track: eligible, and the reader combines them', () => {

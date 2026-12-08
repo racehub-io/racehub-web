@@ -27,8 +27,8 @@ function useLapFilter(laps: readonly Lap[], names: SharedNames, sessionId: strin
   const [filter, setFilter] = useState<LapFilter>(initialFilter);
   useEffect(() => { setFilter(initialFilter); }, [sessionId]);
   const completeAvailable = useMemo(() => hasCompleteValid(laps), [laps]);
-  const effective = completeAvailable ? filter : { ...filter, completeValidOnly: false };
-  const shown = useMemo(() => filterLaps(laps, effective, names), [laps, names, effective.query, effective.driver, effective.completeValidOnly]);
+  const effective = useMemo(() => completeAvailable ? filter : { ...filter, completeValidOnly: false }, [completeAvailable, filter]);
+  const shown = useMemo(() => filterLaps(laps, effective, names), [laps, names, effective]);
   const items = useMemo(() => lapListItems(groupByDriver(shown, effective.order, names)), [shown, effective.order, names]);
   const drivers = useMemo(() => driverOptions(laps, names), [laps, names]);
   const update = useCallback((patch: Partial<LapFilter>) => setFilter(value => ({ ...value, ...patch })), []);

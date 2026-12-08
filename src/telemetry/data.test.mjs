@@ -70,7 +70,10 @@ test('separate imports from the same real capture can be compared without changi
 });
 
 test('invalid files and mixed games fail before use', async () => {
-  const mixed = documents.flatMap(document => document.rows.map(({session_id, ...row}) => row));
+  const mixed = documents.flatMap(document => document.rows.map(({...row}) => {
+    delete row.session_id;
+    return row;
+  }));
   assert.throws(() => normalizeSession({rows: mixed}, 'f1'), /more than one session/);
   assert.throws(() => normalizeSession({...documents[0], version: 2}), /version/);
   assert.throws(() => normalizeSession({...documents[0], rows: []}), /no telemetry/);

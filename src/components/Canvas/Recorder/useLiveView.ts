@@ -229,6 +229,7 @@ function useLiveSetup(snapshot: RecorderSnapshot) {
 
 function useTickMonitor(monitor: MonitorState, now: number): MonitorState {
   const epoch = `${monitor.sourceSession ?? ""}:${monitor.drivers.size === 0}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Sample the monitor on each tick or when the session or driver availability changes.
   return useMemo(() => monitor, [now, epoch]);
 }
 

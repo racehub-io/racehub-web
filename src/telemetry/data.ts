@@ -75,6 +75,7 @@ function finite(value: unknown): number | undefined {
 
 function text(value: unknown, fallback = ""): string {
   return (typeof value === "string" || typeof value === "number")
+    // eslint-disable-next-line no-control-regex -- Replace control characters in telemetry text with spaces.
     ? String(value).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 240) || fallback
     : fallback;
 }

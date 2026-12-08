@@ -57,12 +57,12 @@ function useAnalyseFile() {
     };
   }, []);
 
-  const focusTitle = () => requestAnimationFrame(() => titleRef.current?.focus());
-  const showInfo = (info: string, imported?: Imported) => {
+  const focusTitle = useCallback(() => requestAnimationFrame(() => titleRef.current?.focus()), []);
+  const showInfo = useCallback((info: string, imported?: Imported) => {
     announce(info);
     setPhase({ kind: "idle", info, imported });
     focusTitle();
-  };
+  }, [focusTitle]);
 
   const open = useCallback((imported: Imported) => {
     if (replaceWarning(slot.current, "open-library").kind === "none") openInAnalyse(imported.id);
@@ -120,7 +120,7 @@ function useAnalyseFile() {
       if (controller.current === abort) controller.current = undefined;
       resolveConflict.current = undefined;
     }
-  }, [open]);
+  }, [open, showInfo, focusTitle]);
 
   const onFiles = (files: File[]) => {
     if (phase.kind !== "importing") void run(files, false);

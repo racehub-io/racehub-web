@@ -11,7 +11,7 @@ export type LibraryOpenEntry = Extract<OpenEntry, { kind: "library" }>;
 export type ComparisonOpenEntry = Extract<OpenEntry, { kind: "comparison" }>;
 export type WorkspaceAction =
   | { type: typeof LOAD_PARTICIPANTS_FILE; participants: Participant[] }
-  | { type: typeof SELECT_SESSION; session: LocalSession["session"] | undefined; selection?: unknown; live?: boolean; preferredLapId?: string };
+  | { type: typeof SELECT_SESSION; session: LocalSession["session"] | undefined; selection?: Partial<LapSelection> | null; live?: boolean; preferredLapId?: string };
 export interface LapSelection { lapIds: string[]; colors: Record<string, string>; primaryLapId?: string; axis: "distance" | "time" }
 type UIStore = ReturnType<typeof useStore>["store"];
 export interface WorkspaceTarget {
@@ -22,7 +22,7 @@ export interface WorkspaceTarget {
 
 const lastOpenedKey = "racehub:last-opened:v1";
 
-export function savedSelection(id: string): unknown {
+export function savedSelection(id: string): Partial<LapSelection> | null | undefined {
   try {
     return JSON.parse(localStorage.getItem(`racehub:selection:${id}`) || "null");
   } catch {
@@ -50,7 +50,7 @@ export function currentSelection(store: UIStore): LapSelection {
   return { lapIds: Object.keys(store.selectedLaps), colors: store.selectedLapsColors, primaryLapId: store.primaryLapId, axis: store.analysisAxis };
 }
 
-export function selectSession(local: LocalSession, selection: unknown, target: WorkspaceTarget): void {
+export function selectSession(local: LocalSession, selection: Partial<LapSelection> | null | undefined, target: WorkspaceTarget): void {
   target.dispatch({ type: SELECT_SESSION, selection, session: { ...local.session, name: local.document.name,
     simulator: local.document.simulator, localLaps: local.laps } });
 }
@@ -104,7 +104,7 @@ export async function combineWith(open: TelemetrySession, withId: string): Promi
   try {
     local = combineSessions([open, other]);
   } catch (failure) {
-    throw new Error(comparisonErrorText(failure instanceof Error ? failure.message : "The comparison failed."));
+    throw new Error(comparisonErrorText(failure instanceof Error ? failure.message : "The comparison failed."), { cause: failure });
   }
   return { kind: "comparison", id: local.document.id, name: local.document.name, saved: false, sourceIds: sourceIds(local), local };
 }

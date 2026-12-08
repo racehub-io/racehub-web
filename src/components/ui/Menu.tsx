@@ -37,6 +37,7 @@ function useMenu(items: ReadonlyArray<MenuItem>, canOpen: boolean) {
   };
   useEffect(() => {
     if (open && items.length) focusItem(focusIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Set the initial focus only when the menu opens.
   }, [open]);
   const select = (item: MenuItem) => {
     if (item.disabledReason) return;

@@ -443,7 +443,7 @@ async function startLockedCollector(options, release, lockState) {
   });
   server.requestTimeout = 15000; server.headersTimeout = 10000; server.keepAliveTimeout = 5000;
   try { server.listen(port, '127.0.0.1'); await once(server, 'listening'); }
-  catch (error) { for (const socket of sockets.values()) { try { socket.close(); } catch {} } throw error; }
+  catch (error) { for (const socket of sockets.values()) { try { socket.close(); } catch { /* The socket can already be closed. */ } } throw error; }
   port = server.address().port;
   const sampleTimer = setInterval(flushSamples, 250);
   const statusTimer = setInterval(sendStatus, 2000);
@@ -456,7 +456,7 @@ async function startLockedCollector(options, release, lockState) {
       for (const timer of [sampleTimer, statusTimer, heartbeat]) clearInterval(timer);
       await serial(stopRecording).catch(() => {});
       for (const response of clients) response.end(); clients.clear();
-      for (const socket of sockets.values()) { try { socket.close(); } catch {} }
+      for (const socket of sockets.values()) { try { socket.close(); } catch { /* The socket can already be closed. */ } }
       await new Promise(resolveClose => server.close(resolveClose));
       await release().catch(() => {});
     },

@@ -26,7 +26,7 @@ The public site still uses the earlier published source.
 | Web actual-input suite | 31 passed, zero failed, zero skipped. It includes seven monitor cases and native HTTP/SSE integration checks. |
 | Monitor cases | Actual F1 packets cover sparse families, older packets, repeated source times, source-session changes, metadata waiting, and counter windows. |
 | Final builds | Local and Pages production builds passed after the final age-copy change. |
-| Source lint | Passed for the Web revision. |
+| Type check | Passed for the Web revision. `npm run check` now runs ESLint with `npm run lint`. |
 | Secret scan | Both source worktrees passed. The scan covered 1.63 MB and found no leaks. |
 | Local production entry | `/analyser` opened Live. It did not start recording automatically. |
 | Final Pages isolation | The static `/racehub-web/#/analyser` build showed Sessions and Analyse only. Its Recorder component was unmounted. Actual JSON charts worked without API requests or API performance entries. |

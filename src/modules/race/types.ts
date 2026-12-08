@@ -1,4 +1,6 @@
-import {
+import type { TelemetryRow } from "../../telemetry/data";
+import type { Participant, Lap } from "../../types";
+import type {
   FetchUserSuccess,
   FetchSessionSuccess,
   FetchLapSuccess,
@@ -9,7 +11,7 @@ import {
 export type RaceState = {
   session: Session | undefined;
   participants: string[];
-  laps: TelemetryData[];
+  laps: TelemetryRow[];
 };
 
 export type Session = {
@@ -19,8 +21,8 @@ export type Session = {
   airTemperature: number;
   weather: number;
   trackId: number;
-  participants: any[];
-  laps: any[];
+  participants: Participant[];
+  laps: Lap[];
 };
 
 export type LapTimes = {

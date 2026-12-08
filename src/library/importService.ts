@@ -70,7 +70,7 @@ export async function importFiles(files: File[], options: ImportOptions = {}): P
   try {
     plan = planImport(await Promise.all(sorted.map(selectedFile)));
   } catch (failure) {
-    throw new Error(importErrorText(label, failure));
+    throw new Error(importErrorText(label, failure), { cause: failure });
   }
   if (importBlocked(plan)) throw new Error(blockText(plan));
   try {
@@ -79,6 +79,6 @@ export async function importFiles(files: File[], options: ImportOptions = {}): P
     return plan.kind === "parquet-parts" ? await importParts(sorted, existing, options) : await importText(sorted[0], existing, options);
   } catch (failure) {
     if (options.signal?.aborted) return cancelled;
-    throw new Error(importErrorText(label, failure));
+    throw new Error(importErrorText(label, failure), { cause: failure });
   }
 }

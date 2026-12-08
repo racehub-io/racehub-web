@@ -203,7 +203,7 @@ test('actual UDP packets survive a durable stop and a server restart', async () 
     assert.equal((await api(`/api/sessions/${limited.id}`)).rows.length, 1);
   } finally {
     eventRequest?.abort(); await eventTask;
-    try { socket.close(); } catch {}
+    try { socket.close(); } catch { /* The socket can already be closed. */ }
     await collector?.close(); await rm(directory, {recursive: true, force: true});
   }
 });
@@ -248,7 +248,7 @@ test('a stale crash lock permits recovery of actual recorded packets', {timeout:
     assert.equal(document.rows[0].engine_rpm, telemetry.parsed.m_carTelemetryData[player].m_engineRPM);
   } finally {
     if (child.exitCode === null && child.signalCode === null) { const exited = once(child, 'exit'); child.kill('SIGKILL'); await exited; }
-    try { socket.close(); } catch {}
+    try { socket.close(); } catch { /* The socket can already be closed. */ }
     await recovered?.close(); await rm(directory, {recursive: true, force: true});
   }
 });

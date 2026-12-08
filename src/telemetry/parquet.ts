@@ -71,6 +71,7 @@ const indexChannels = new Set(["participantId", "participant_id", "carIndex", "C
   "session_id", "uniqueSessionID", "uniqueSessionId", "sessionId", "source_session_id"]);
 const object = (value: unknown): value is Values => value !== null && typeof value === "object" && !Array.isArray(value);
 const number = (value: unknown): number | undefined => value !== null && value !== "" && value !== undefined && Number.isFinite(Number(value)) ? Number(value) : undefined;
+// eslint-disable-next-line no-control-regex -- Replace control characters in telemetry text with spaces.
 const text = (value: unknown, fallback = "") => typeof value === "string" || typeof value === "number" || typeof value === "bigint" ? String(value).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 240) || fallback : fallback;
 function stopped(options: ReadOptions) { options.signal?.throwIfAborted(); }
 

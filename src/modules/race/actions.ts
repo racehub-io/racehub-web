@@ -1,3 +1,6 @@
+import type { TelemetryRow } from "../../telemetry/data";
+import type { User } from "../../types";
+import type { Session } from "./types";
 import { action } from "typesafe-actions";
 
 export const FETCH_SESSION_REQUEST = "Fetch Session Request";
@@ -44,22 +47,22 @@ export const fetchTelemetryRequest = (
   });
 // export const fetchSessionRequest = (session: Session) =>
 //   action(FETCH_SESSION_REQUEST, { session });
-export const fetchSessionSuccess = (session: any) =>
+export const fetchSessionSuccess = (session: Session) =>
   action(FETCH_SESSION_SUCCESS, { session });
-export const fetchSessionFailure = (error: any) =>
+export const fetchSessionFailure = (error: unknown) =>
   action(FETCH_SESSION_FAILURE, { error });
 export const fetchLapRequest = (lapID: string) =>
   action(FETCH_LAP_REQUEST, { lapID });
-export const fetchLapSuccess = (lap: any) => action(FETCH_LAP_SUCCESS, { lap });
-export const fetchLapFailure = (error: any) =>
+export const fetchLapSuccess = (lap: TelemetryRow[]) => action(FETCH_LAP_SUCCESS, { lap });
+export const fetchLapFailure = (error: unknown) =>
   action(FETCH_LAP_FAILURE, { error });
 export const fetchUserRequest = (userId: string) =>
   action(FETCH_USER_REQUEST, { userId });
-export const fetchUserSuccess = (user: any) =>
+export const fetchUserSuccess = (user: User) =>
   action(FETCH_USER_SUCCESS, { user });
-export const fetchUserFailure = (error: any) =>
+export const fetchUserFailure = (error: unknown) =>
   action(FETCH_USER_FAILURE, { error });
-export const loadRaceFile = (raceFile: any) =>
+export const loadRaceFile = (raceFile: TelemetryRow[]) =>
   action(LOAD_RACE_FILE, { raceFile });
 export const resetRaceFile = () => action(RESET_RACE_FILE);
 

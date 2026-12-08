@@ -21,7 +21,7 @@ Read the [updated P0 scope](ROADMAP.md#p0---live-recording-and-monitoring) befor
 | Check | Result |
 | --- | --- |
 | Fresh install | `npm ci --ignore-scripts` passed with 75 packages. |
-| Type check and source lint | Passed. |
+| Type check | Passed. `npm run check` now runs ESLint with `npm run lint`. |
 | Check and both builds | `npm run verify` passed. The default suite passed 17 tests and skipped 7 optional actual-input tests. |
 | Actual-input acceptance | `npm run verify:recordings` passed 24 tests with no failures or skips. |
 | Missing-input guard | `verify:recordings` failed before tests when the required actual inputs were absent. |

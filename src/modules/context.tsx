@@ -21,6 +21,8 @@ import {
 } from "../modules/race/actions";
 import { Lap, Participant, Session } from "../types";
 import { assignSeriesColour, pruneSeriesColours } from "../analysis/seriesColours";
+import type { WorkspaceAction } from "../workspace/openService";
+import type { RecorderStatus } from "../recorder/types";
 import type { XRange } from "../analysis/types";
 
 export interface SelectedLaps {
@@ -39,6 +41,9 @@ interface State {
   isParsing: boolean;
   user?: { uid?: string; displayName?: string; email?: string; photoURL?: string };
   participants: Participant[];
+  selectedParticipants?: Participant[];
+  uploadStatus?: string;
+  loadingRaceFile?: boolean;
   domain: XRange | undefined;
   tooltipCoordinate: number | undefined;
   primarySelectedLap: object;
@@ -75,8 +80,24 @@ export const initialState: State = {
   recorderInfo: {},
 };
 
-export function UIReducer(state: State, action: any): any {
-  switch (action.type) {
+type UIAction = WorkspaceAction
+  | { type: "SET_ANALYSIS_AXIS"; axis: State["analysisAxis"] }
+  | { type: typeof WS_NEW_STATUS; wsStatus: number }
+  | { type: typeof DOMAIN_SELECTION; domain: State["domain"] }
+  | { type: typeof UPDATE_UPLOAD_STATUS; uploadStatus: string }
+  | { type: typeof LOAD_USER; user: State["user"] }
+  | { type: typeof RECORDER_STATUS; payload: RecorderStatus }
+  | { type: typeof SELECT_COLOR; lapId: string; color: string }
+  | { type: typeof SELECT_PRIMARY_LAP; primaryLapId: string }
+  | { type: typeof TRIGGER_TOOLTIP; coordinate?: number }
+  | { type: typeof TRIGGER_LAP_SELECTION; lap: Lap }
+  | { type: typeof SELECT_PARTICIPANTS; selectedParticipants: Participant[] }
+  | { type: typeof START_LOAD_RACE_FILE | typeof END_LOAD_RACE_FILE | typeof SIGN_OUT_USER
+      | typeof RESET_SELECTED_PARTICIPANTS | typeof STARTS_PARSING | typeof END_PARSING };
+
+export function UIReducer(state: State, action: UIAction): State {
+  const { type } = action;
+  switch (type) {
     case "SET_ANALYSIS_AXIS": {
       return { ...state, analysisAxis: action.axis === "time" ? "time" : "distance",
         domain: undefined, tooltipCoordinate: undefined };
@@ -118,7 +139,7 @@ export function UIReducer(state: State, action: any): any {
         selectedSession: session,
         selectedLaps,
         selectedLapsColors,
-        primaryLapId: selectedLaps[saved?.primaryLapId] ? saved.primaryLapId : Object.keys(selectedLaps)[0],
+        primaryLapId: saved?.primaryLapId !== undefined && selectedLaps[saved.primaryLapId] ? saved.primaryLapId : Object.keys(selectedLaps)[0],
         analysisAxis: saved?.axis === "time" || saved?.axis === "distance" ? saved.axis : state.analysisAxis,
         primarySelectedLap: {},
         domain: undefined,
@@ -182,8 +203,9 @@ export function UIReducer(state: State, action: any): any {
 
       // unselect
       if (state.selectedLaps[lap.lapId]) {
-        const { [lap.lapId]: _unused, ...selectedLaps } = state.selectedLaps;
-        let newState = { ...state, selectedLaps,
+        const selectedLaps = { ...state.selectedLaps };
+        delete selectedLaps[lap.lapId];
+        const newState = { ...state, selectedLaps,
           selectedLapsColors: pruneSeriesColours(state.selectedLapsColors, Object.keys(selectedLaps)) };
 
         if (state.primaryLapId === lap.lapId) {
@@ -194,7 +216,7 @@ export function UIReducer(state: State, action: any): any {
       }
 
       // select
-      let newState: {
+      const newState: {
         selectedLaps: SelectedLaps;
         selectedLapsColors: SelectedLapsColors;
         primaryLapId?: string;
@@ -243,13 +265,13 @@ export function UIReducer(state: State, action: any): any {
     }
 
     default: {
-      throw new Error(`Unhandled action type: ${action.type}`);
+      throw new Error(`Unhandled action type: ${type}`);
     }
   }
 }
 
-export const UIContext = React.createContext({
-  dispatch: (value: any) => {},
+export const UIContext = React.createContext<{ state: State; dispatch: React.Dispatch<UIAction> }>({
+  dispatch: () => {},
   state: initialState,
 });
 

@@ -43,7 +43,7 @@ function packetFormat(value: JsonObject): number | undefined {
 }
 
 export function rawF1PacketFormat(head: Uint8Array): number | undefined {
-  const text = new TextDecoder("utf-8").decode(head).replace(/^﻿/, "");
+  const text = new TextDecoder("utf-8").decode(head).replace(/^\uFEFF/, "");
   const line = text.split(/\r?\n/, 1)[0].trim();
   if (!line.startsWith("{")) return undefined;
   const whole = parseObject(line);

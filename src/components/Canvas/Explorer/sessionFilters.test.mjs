@@ -33,7 +33,10 @@ const brazil = normalizeSession({rows: decode(fixtures[2024].packets), name: 'F1
 const vegas = normalizeSession({rows: decode(fixtures[2025].packets), name: 'F1 2025 file order', createdAt: '2026-10-17T12:18:00.000Z'}, 'f1');
 const noTrack = normalizeSession({rows: decode(sessionTimeOrder(fixtures[2024].packets)), name: 'F1 2024 replay order', id: randomUUID(),
   createdAt: '2026-10-17T12:17:00.000Z'}, 'f1');
-const chosenGame = normalizeSession({rows: decode(fixtures[2025].packets).map(({simulator, ...row}) => row), name: 'Game chosen on import',
+const chosenGame = normalizeSession({rows: decode(fixtures[2025].packets).map(({...row}) => {
+    delete row.simulator;
+    return row;
+  }), name: 'Game chosen on import',
   id: randomUUID(), createdAt: '2026-10-17T12:20:00.000Z'}, 'rfactor2');
 const part = {url: '/api/native/sessions/fixture-2024/parts/part-000001.parquet', size: fixtures[2024].bytes.byteLength, name: 'part-000001.parquet'};
 const entries = {

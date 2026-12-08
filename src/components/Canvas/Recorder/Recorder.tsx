@@ -28,6 +28,7 @@ function useWideColumns(ref: RefObject<HTMLDivElement>, measured: boolean): bool
   const { width } = useElementSize(ref);
   const [need, setNeed] = useState(0);
   const wide = !measured || width >= need;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Check for column overflow after each render.
   useLayoutEffect(() => {
     const element = ref.current;
     const area = element?.firstElementChild;
