@@ -1,179 +1,147 @@
-import React, { useEffect, useState } from "react";
-import classnames from "classnames";
-import { FiSave, FiX } from "react-icons/fi";
-import { ActionButton } from "../../Common/ActionButton";
-import { useStore } from "../../../modules/context";
-import { Streamgraph } from "../../Common/Streamgraph";
-import { nFormatter, isIPAddressValid } from "./helpers";
-import { timeFormat } from 'd3-time-format';
-
+import React, { ChangeEvent, RefObject, useId, useLayoutEffect, useRef, useState } from "react";
+import { useElementSize } from "../../../analysis/useElementSize";
+import { desktopQuery, phoneQuery, useMediaQuery } from "../../../app/useMediaQuery";
+import { ReplaceConfirm } from "../../../workspace/ReplaceConfirm";
+import { Button, Notice, Select, ToggleButton } from "../../ui";
+import { CaptureBar, PrimaryAction } from "./CaptureBar";
+import { DriverCards } from "./DriverCards";
+import { DriverTable } from "./DriverTable";
+import { FocusedDriver } from "./FocusedDriver";
+import { LiveDashboard } from "./LiveDashboard";
+import { DashboardPanel } from "./DashboardPanel";
+import { columnNotes } from "./monitorView";
+import { ReceiverChecks } from "./ReceiverChecks";
+import { ResultCard } from "./ResultCard";
+import { SourceSetup } from "./SourceSetup";
+import { TimingDetails } from "./TimingDetails";
+import { liveViewCopy, useLiveView } from "./useLiveView";
+import type { DriversModel, LiveViewModel } from "./useLiveView";
 import styles from "./Recorder.module.scss";
-import { Props } from "./Recorder.types";
-import { sendToRaceHubClient } from "../../../Root";
 
-const format = timeFormat("%H:%M:%S.%L");
+interface LiveLayout { phone: boolean; desktop: boolean; monitoring: boolean }
 
-function getWSConnected(state: number) {
-  return state === WebSocket.OPEN;
+function useLiveLayout(model: LiveViewModel): LiveLayout {
+  const phone = useMediaQuery(phoneQuery);
+  const desktop = useMediaQuery(desktopQuery);
+  return { phone, desktop, monitoring: model.captureBar.primary.kind === "stop" };
 }
 
-export function Recorder(props: Props) {
-  const { store } = useStore();
-  const { isParsing, recorderInfo } = store;
-  const [inPort, setInPort] = useState(30501);
-  const [outAddress, setOutAddress] = useState("127.0.0.1");
-  const [outPort, setOutPort] = useState(30500);
-  const [isForwardingEnabled, setIsForwardingEnabled] = useState(false);
-  const [isRecorderConnected, setIsRecorderConnected] = useState(false);
+function useWideColumns(ref: RefObject<HTMLDivElement>, measured: boolean): boolean {
+  const { width } = useElementSize(ref);
+  const [need, setNeed] = useState(0);
+  const wide = !measured || width >= need;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Check for column overflow after each render.
+  useLayoutEffect(() => {
+    const element = ref.current;
+    const area = element?.firstElementChild;
+    if (!measured || !wide || !element || !(area instanceof HTMLElement)) return;
+    const overflow = area.scrollWidth - area.clientWidth;
+    if (overflow > 1) setNeed(element.clientWidth + overflow);
+  });
+  return wide;
+}
 
-  // useEffect(() => {
-  //   ipcRenderer.onRecordedMessage((message: any) => {
-  //     setMessageCount(message.messageCount);
-  //     setLastMessageTime(Date.now() - message.lastMessage);
-  //   });
-
-  //   ipcRenderer.onParserEnded(() => {
-  //     dispatch({ type: END_PARSING });
-  //   });
-  // }, []);
-
-  useEffect(() => {
-    if (!getWSConnected(store.wsStatus)) {
-      setIsRecorderConnected(false);
-    }
-  }, [store.wsStatus]);
-
-  const isWSConnected = getWSConnected(store.wsStatus);
-  const isConnected = isWSConnected && isRecorderConnected;
-
-  const { lastMessage, messageCount, sessionType, track } = recorderInfo;
-
-  const handleToggleRecording = () => {
-    setIsRecorderConnected((prevConnected) => {
-      // toggles the recorder, updates the value of isConnected
-      if (prevConnected) {
-        sendToRaceHubClient({
-          action: "STOP_RECORDING",
-        });
-      } else {
-        sendToRaceHubClient({
-          action: "START_RECORDING",
-          payload: { inPort, outAddress, outPort, isForwardingEnabled },
-        });
-      }
-      return !prevConnected;
-    });
+function sortChange(drivers: DriversModel) {
+  return (event: ChangeEvent<HTMLSelectElement>) => {
+    const option = drivers.sortOptions.find(item => item.value === event.target.value);
+    if (option) drivers.setSort(option.value);
   };
+}
 
-  return (
-    <div className={styles.recorderWrapper}>
-      <div className={styles.form}>
-        <div className={styles.udpForm}>
-          <div className={styles.labelWrapper}>
-            <span>UDP In Port</span>
-          </div>
-          <input
-            className={styles.input}
-            type="text"
-            value={inPort}
-            onChange={(e) =>
-              e.target.value.length === 0
-                ? setInPort(0)
-                : setInPort(parseInt(e.target.value, 10))
-            }
-            disabled={isConnected}
-          />
+function DriversToolbar({ model, phone }: { model: LiveViewModel; phone: boolean }) {
+  const { drivers, preview } = model;
+  const table = drivers.area.kind === "table";
+  if (!table && !preview.shown) return null;
+  return <div className={styles.toolbar}>
+    {table && <Select label={liveViewCopy.sort} value={drivers.sort} options={drivers.sortOptions} onChange={sortChange(drivers)}
+      className={styles.sort} />}
+    {table && drivers.freeze.available && <ToggleButton pressed={drivers.freeze.frozen} onPressedChange={drivers.freeze.toggle}>
+      {liveViewCopy.freeze}
+    </ToggleButton>}
+    {table && phone && <ToggleButton pressed={drivers.tableView} onPressedChange={drivers.setTableView}>{liveViewCopy.tableView}</ToggleButton>}
+    {preview.shown && <div className={styles.preview}>
+      <Button variant="secondary" disabledReason={preview.disabledReason} onClick={preview.request}>{preview.label}</Button>
+    </div>}
+  </div>;
+}
 
-          <div className={styles.forwardingSection}>
-            <div className={styles.addressSection}>
-              <div className={styles.labelWrapper}>
-                <span>UDP Forward Address</span>
-                {!isConnected && (
-                  <div
-                    className={classnames(styles.toggleButton, {
-                      [styles.toggleButtonDisabled]: isConnected,
-                    })}
-                    onClick={() => {
-                      if (isConnected) {
-                        return;
-                      }
-                      setIsForwardingEnabled(
-                        (previsForwardingEnabled) => !previsForwardingEnabled
-                      );
-                    }}
-                  >
-                    {isForwardingEnabled ? "Disable" : "Enable"}
-                  </div>
-                )}
-              </div>
-              <input
-                disabled={!isForwardingEnabled || isConnected}
-                className={styles.input}
-                type="text"
-                onChange={(e) => setOutAddress(e.target.value)}
-                value={!isForwardingEnabled ? "-" : outAddress}
-              />
-            </div>
+function DriverList({ model, layout }: { model: LiveViewModel; layout: LiveLayout }) {
+  const { drivers } = model;
+  const ref = useRef<HTMLDivElement>(null);
+  const cards = layout.phone && !drivers.tableView;
+  const full = layout.phone && drivers.tableView;
+  const wide = useWideColumns(ref, !cards && !full);
+  const columns = wide ? drivers.columns : drivers.columns.filter(column => !column.wide);
+  return <div ref={ref} className={styles.listArea}>
+    {cards
+      ? <DriverCards rows={drivers.rows} selectedId={drivers.selectedId} select={drivers.select} caption={drivers.area.label} />
+      : <DriverTable rows={drivers.rows} columns={columns} selectedId={drivers.selectedId} select={drivers.select}
+        caption={drivers.area.label} full={full} />}
+  </div>;
+}
 
-            <div className={styles.portSection}>
-              <div className={styles.labelWrapper}>
-                <span>Port</span>
-              </div>
-              <input
-                disabled={!isForwardingEnabled || isConnected}
-                className={styles.input}
-                type="text"
-                onChange={(e) =>
-                  e.target.value.length === 0
-                    ? setOutPort(0)
-                    : setOutPort(parseInt(e.target.value, 10))
-                }
-                value={!isForwardingEnabled ? "-" : outPort}
-              />
-            </div>
-          </div>
-          {isForwardingEnabled && !isIPAddressValid(outAddress) ? (
-            <div className={styles.errorMessage}>{"Invalid IP Address"}</div>
-          ) : null}
-        </div>
-        <div className={styles.buttons}>
-          <ActionButton
-            className={styles.button}
-            disabled={
-              (isForwardingEnabled && !isIPAddressValid(outAddress)) ||
-              isParsing || !isWSConnected
-            }
-            icon={
-              isConnected ? (
-                <FiX className={styles.icon} />
-              ) : (
-                <FiSave className={styles.icon} />
-              )
-            }
-            label={
-              isConnected
-                ? "Disconnect" : "Record"
-            }
-            onClick={handleToggleRecording}
-          />
-        </div>
-      </div>
-      <div className={styles.graphWrapper}>
-        <div className={styles.graph}>
-          {isConnected && (
-            <>
-            <span className={styles.packetsMetric}>{track} {sessionType} PACKETS: {nFormatter(messageCount)} LAST MESSAGE: {format(lastMessage)}</span>
-            </>
-          )}
-          {/* TODO: have the possibility of showing a less CPU-intensive visualisation */}
-          <Streamgraph
-            width={550}
-            height={200}
-            multiplier={1}
-            animate={isConnected}
-          />
-        </div>
-      </div>
+function DriversSection({ model, layout }: { model: LiveViewModel; layout: LiveLayout }) {
+  const headingId = useId();
+  const { drivers, preview, replace, focused } = model;
+  const table = drivers.area.kind === "table";
+  const notes = table ? columnNotes(drivers.columns, drivers.notes) : [];
+  return <section className={styles.drivers} aria-labelledby={headingId}>
+    <div className={styles.driversHeader}>
+      <h2 id={headingId} className={styles.sectionHeading}>
+        {table ? liveViewCopy.driversCount(drivers.rows.length) : liveViewCopy.drivers}
+      </h2>
+      <DriversToolbar model={model} phone={layout.phone} />
     </div>
-  );
+    {replace?.intent === "open-preview" && <ReplaceConfirm intent={replace.intent} onConfirm={replace.onConfirm} onCancel={replace.onCancel} />}
+    {preview.error && <Notice tone="error" live="alert">{preview.error}</Notice>}
+    {notes.length > 0 && <ul className={styles.notes}>{notes.map(note => <li key={note}>{note}</li>)}</ul>}
+    {drivers.freeze.text && <Notice tone="info"
+      actions={<Button variant="secondary" onClick={drivers.freeze.resume}>{liveViewCopy.resume}</Button>}>
+      {drivers.freeze.text}
+    </Notice>}
+    {table
+      ? <div className={styles.monitor} data-focused={focused ? true : undefined}>
+        {focused && <div className={styles.focusArea}>
+          <FocusedDriver view={focused} trace={model.trace} traceCollapsed={layout.phone} />
+        </div>}
+        <DriverList model={model} layout={layout} />
+      </div>
+      : <p className={styles.message}>{drivers.area.message}</p>}
+  </section>;
+}
+
+function IdleLayout({ model, layout }: { model: LiveViewModel; layout: LiveLayout }) {
+  return <>
+    <div className={styles.stages}>
+      <div className={styles.stage}>
+        <SourceSetup model={model.setup} summary={model.captureBar.summary.join(" - ")} collapsed={layout.phone} />
+      </div>
+      <div className={styles.stage}><ReceiverChecks model={model.checks} compact={false} /></div>
+    </div>
+    {layout.phone && <div className={styles.record}><PrimaryAction model={model.captureBar} className={styles.recordAction} /></div>}
+  </>;
+}
+
+function MonitorLayout({ model, layout }: { model: LiveViewModel; layout: LiveLayout }) {
+  return <>
+    <div className={styles.stage}><ReceiverChecks model={model.checks} compact listOpen={layout.desktop && model.checks.needsAttention} /></div>
+    <div className={styles.stage}>
+      <SourceSetup model={model.setup} summary={model.captureBar.summary.join(" - ")} collapsed={false} />
+    </div>
+  </>;
+}
+
+export function Recorder() {
+  const model = useLiveView();
+  const layout = useLiveLayout(model);
+  return <div className={styles.live} data-live-state={model.stateId}>
+    <h1 className={styles.heading} data-route-heading tabIndex={-1}>{model.heading}</h1>
+    <CaptureBar model={model.captureBar} stateId={model.stateId} phone={layout.phone} monitoring={layout.monitoring} />
+    {model.result && <ResultCard model={model.result} replace={model.replace} />}
+    {layout.monitoring ? <MonitorLayout model={model} layout={layout} /> : <IdleLayout model={model} layout={layout} />}
+    <LiveDashboard renderWidget={(widget, onChange, editing) =>
+      <DashboardPanel widget={widget} model={model} onChange={onChange} editing={editing} />} />
+    <DriversSection model={model} layout={layout} />
+    <TimingDetails groups={model.timing} />
+  </div>;
 }

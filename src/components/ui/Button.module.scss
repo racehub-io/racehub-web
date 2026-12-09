@@ -1,0 +1,89 @@
+@use "styles/mixins" as m;
+
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rh-space-2);
+  min-height: var(--rh-control-height);
+  margin: 0;
+  padding: 0 var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  color: var(--rh-text);
+  background: var(--rh-raised);
+  font-family: inherit;
+  @include m.type("md");
+  @include m.numeric;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color var(--rh-motion-fast), background-color var(--rh-motion-fast), color var(--rh-motion-fast);
+
+  @include m.focus-visible;
+  @include m.coarse-target;
+
+  &:not([aria-disabled="true"]):hover { border-color: var(--rh-control-hover); }
+  &:not([aria-disabled="true"]):active { background: var(--rh-selected); }
+}
+
+.button[data-variant="primary"] {
+  border-color: var(--rh-text);
+  color: var(--rh-on-primary);
+  background: var(--rh-text);
+  font-weight: var(--rh-type-lg-weight);
+
+  &:not([aria-disabled="true"]):hover { border-color: var(--rh-primary-hover); background: var(--rh-primary-hover); }
+  &:not([aria-disabled="true"]):active { border-color: var(--rh-primary-pressed); background: var(--rh-primary-pressed); }
+}
+
+.button[data-variant="quiet"] {
+  border-color: transparent;
+  background: transparent;
+
+  &:not([aria-disabled="true"]):hover { border-color: var(--rh-control); }
+  &:not([aria-disabled="true"]):active { background: var(--rh-raised); }
+}
+
+.button[data-variant="danger"] {
+  border-color: var(--rh-danger);
+  color: var(--rh-danger);
+  background: transparent;
+
+  &:not([aria-disabled="true"]):hover { border-color: var(--rh-danger); background: var(--rh-danger-fill); }
+  &:not([aria-disabled="true"]):active { background: var(--rh-danger-fill); }
+}
+
+.button[aria-disabled="true"]:not([data-busy]) {
+  @include m.disabled;
+
+  @include m.forced-colors {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
+.button[data-variant="quiet"][aria-disabled="true"]:not([data-busy]) {
+  border-color: transparent;
+}
+
+.button[data-busy] {
+  cursor: progress;
+}
+
+.labels {
+  display: inline-grid;
+}
+
+.label {
+  grid-area: 1 / 1;
+
+  &[data-shown="false"] { visibility: hidden; }
+}
+
+.reason {
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}

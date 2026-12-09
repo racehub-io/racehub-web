@@ -1,394 +1,194 @@
-import React from "react";
-import classnames from "classnames";
-import { extent } from "d3-array";
-import { Line } from "@visx/shape";
-import { Group } from "@visx/group";
-import { AxisBottom, AxisScale, AxisScaleOutput } from "@visx/axis";
-import { ContinuousDomain, DefaultOutput, scaleLinear } from "@visx/scale";
-import { localPoint } from "@visx/event";
-import { ParentSize } from "@visx/responsive";
-import { defaultStyles, TooltipWithBounds } from "@visx/tooltip";
-import { FiActivity } from "react-icons/fi";
-import {
-  getX,
-  BRUSH_HEIGHT,
-  CHART_HEIGHT,
-  tickLabelProps,
-  bisectLapDistance,
-} from "./config";
-
-import { TRIGGER_TOOLTIP } from "../../../modules/race/actions";
-import {
-  SelectedLaps,
-  SelectedLapsColors,
-  useDispatch,
-  useStore,
-} from "../../../modules/context";
-import { Props } from "./LineChartPanel.types";
+import React, { useId, useMemo, useRef } from "react";
+import { axisDomain, labelWidth, positionTicks, valueDomain, valueTicks } from "../../../analysis/axisTicks";
+import type { Domain } from "../../../analysis/axisTicks";
+import { formatCount } from "../../../app/format";
+import { axisDetails } from "../../../analysis/channelInfo";
+import { isDot, lineEnd, linePath, linearScale, plotBox, spreadLabels } from "../../../analysis/chartGeometry";
+import { referenceFirst } from "../../../analysis/cursorReadout";
+import { lapChipText } from "../../../analysis/lapLabels";
+import { plotCopy } from "../../../analysis/plotCopy";
+import { rangeLabel } from "../../../analysis/rangeClamp";
+import { rangeStats, rangeStatsCopy, rangeStatsText } from "../../../analysis/rangeStats";
+import { useElementSize } from "../../../analysis/useElementSize";
+import { visiblePoints } from "../../../analysis/visiblePoints";
+import { seriesPalette } from "../../../styles/series";
+import { CursorOverlay } from "../CursorOverlay";
+import { CursorReadout } from "../CursorReadout";
+import { OffscreenPlaceholder } from "../OffscreenPlaceholder";
+import type { PlotProps, Props } from "./LineChartPanel.types";
+import type { Point } from "./analysis";
 import styles from "./LineChartPanel.module.scss";
-import { LineChart } from "./LineChart";
-import { BrushChart } from "./LineChart/BrushChart";
-import { TelemetryData } from "../../../modules/race/types";
 
-interface DeltaTimes {
-  [lapId: string]: DeltaTime;
-}
+const axisTitleRoom = 18;
+const axisTitleMinWidth = 400;
+const endLabelRoom = 4;
+const endLabelGap = 16;
+const dotRoom = 5;
 
-interface DataPoint {
-  x: number;
-  y: number;
-}
-
-interface DeltaTime {
-  lapId: string;
-  tDiffx: Array<number>;
-  interpolatedTimes: Array<number>;
-  deltaTime: Array<DataPoint>;
-  isPrimaryLap: boolean;
-}
-
-function linspace(startValue: number, stopValue: number, cardinality: number) {
-  var arr = [];
-  var step = (stopValue - startValue) / (cardinality - 1);
-  for (var i = 0; i < cardinality; i++) {
-    arr.push(startValue + (step * i)) as number;
+function valueExtent(series: PlotProps["series"], range: PlotProps["range"], zeroLine: boolean): Domain | undefined {
+  let low = Infinity;
+  let high = -Infinity;
+  series.forEach(entry => {
+    const stats = rangeStats(entry.segments, range);
+    if (stats.min !== undefined && stats.max !== undefined) {
+      low = Math.min(low, stats.min);
+      high = Math.max(high, stats.max);
+    }
+  });
+  if (zeroLine && low <= high) {
+    low = Math.min(low, 0);
+    high = Math.max(high, 0);
   }
-  return arr;
+  return low <= high ? [low, high] : undefined;
+}
+
+function usePlotModel(props: PlotProps, width: number, height: number) {
+  const { series, info, extent, range, referenceId, styles: lapStyles, zeroLine, names } = props;
+  const domain = useMemo(() => axisDomain(extent, range), [extent, range]);
+  const yExtent = useMemo(() => valueExtent(series, range, Boolean(zeroLine)), [series, range, zeroLine]);
+  const yDomain = useMemo(() => valueDomain(yExtent, info), [yExtent, info]);
+  const yTicks = useMemo(() => yDomain ? valueTicks(yDomain, info) : [], [yDomain, info]);
+  const xTicks = useMemo(() => domain ? positionTicks(domain) : [], [domain]);
+  const yTitle = width >= axisTitleMinWidth;
+  const box = plotBox(width, height, labelWidth(yTicks.map(tick => tick.label)) + (yTitle ? axisTitleRoom : 0));
+  const drawn = useMemo(() => referenceFirst(series, referenceId).reverse().map(entry => ({
+    entry, style: lapStyles[entry.lap.lapId], segments: visiblePoints(entry.segments, range, box.width),
+  })), [series, referenceId, lapStyles, range, box.width]);
+  return { domain, yDomain, yTicks, xTicks, box, drawn, names, yTitle };
+}
+
+type PlotModel = ReturnType<typeof usePlotModel>;
+
+function usePaths(model: PlotModel, steps: boolean) {
+  const { domain, yDomain, box, drawn, names } = model;
+  return useMemo(() => {
+    if (!domain || !yDomain) return [];
+    const x = linearScale(domain, box.left, box.left + box.width);
+    const y = linearScale(yDomain, box.top + box.height, box.top);
+    const paths = drawn.map(({ entry, style, segments }) => {
+      const end = lineEnd(segments);
+      return {
+        lapId: entry.lap.lapId,
+        colour: style?.colour ?? seriesPalette[0],
+        dash: style?.dash ?? "",
+        width: style?.strokeWidth ?? 2,
+        reference: style?.reference ?? false,
+        label: lapChipText(entry.lap, style?.reference ?? false, names),
+        end: end ? { x: Math.min(x(end.x), box.left + box.width - endLabelRoom), y: y(end.y) } : undefined,
+        dots: segments.filter(points => isDot(points, x, y)).map(([point]: Point[]) => ({ x: x(point.x), y: y(point.y) })),
+        paths: segments.filter(points => !isDot(points, x, y)).map(points => linePath(points, x, y, steps)),
+      };
+    });
+    const ended = paths.flatMap(path => path.end ? [{ path, end: path.end }] : []);
+    const ys = spreadLabels(ended.map(({ end }) => end.y - 6), endLabelGap, box.top + 10, box.top + box.height);
+    const labels = new Map(ended.map(({ path, end }, index) => {
+      const start = end.x - labelWidth([path.label]) < box.left;
+      return [path.lapId, { x: start ? end.x + 6 : end.x, y: ys[index], anchor: start ? "start" as const : "end" as const }];
+    }));
+    return paths.map(path => ({ ...path, labelAt: labels.get(path.lapId) }));
+  }, [domain, yDomain, box.left, box.top, box.width, box.height, drawn, steps, names]);
+}
+
+function PlotSvg({ props, model, width, height }: { props: PlotProps; model: PlotModel; width: number; height: number }) {
+  const clipId = `plot-${useId().replace(/:/g, "")}`;
+  const dotClipId = `${clipId}-dots`;
+  const { domain, yDomain, yTicks, xTicks, box, yTitle } = model;
+  const paths = usePaths(model, Boolean(props.info.discrete));
+  if (!domain || !yDomain) return null;
+  const x = linearScale(domain, box.left, box.left + box.width);
+  const y = linearScale(yDomain, box.top + box.height, box.top);
+  return <svg className={styles.svg} width={width} height={height} role="img" aria-label={plotCopy.image(props.title, props.axis)}>
+    <defs>
+      <clipPath id={clipId}><rect x={box.left} y={box.top - 4} width={box.width} height={box.height + 8} /></clipPath>
+      <clipPath id={dotClipId}><rect x={box.left - dotRoom} y={box.top - dotRoom} width={box.width + dotRoom * 2} height={box.height + dotRoom * 2} /></clipPath>
+    </defs>
+    <rect className={styles.plotArea} x={box.left} y={box.top} width={box.width} height={box.height} />
+    {yTicks.map(tick => <g key={`y${tick.value}`}>
+      <line className={styles.grid} x1={box.left} x2={box.left + box.width} y1={y(tick.value)} y2={y(tick.value)} />
+      <text className={styles.tick} x={box.left - 6} y={y(tick.value) + 4} textAnchor="end">{tick.label}</text>
+    </g>)}
+    {xTicks.map(tick => <text key={`x${tick.value}`} className={styles.tick} x={x(tick.value)} y={box.top + box.height + 16}
+      textAnchor="middle">{tick.label}</text>)}
+    {props.zeroLine && <line className={styles.zero} x1={box.left} x2={box.left + box.width} y1={y(0)} y2={y(0)} />}
+    {yTitle && <text className={styles.axisTitle} transform={`translate(12 ${box.top + box.height / 2}) rotate(-90)`} textAnchor="middle">{props.title}</text>}
+    <text className={styles.axisTitle} x={box.left + box.width} y={box.top + box.height + 34} textAnchor="end">{axisDetails(props.axis).title}</text>
+    <g>
+      {paths.map(path => <g key={path.lapId} data-series="">
+        <g clipPath={`url(#${clipId})`}>{path.paths.map((d, index) => <path key={index} d={d} className={styles.line}
+          style={{ stroke: path.colour, strokeWidth: path.width, strokeDasharray: path.dash || undefined }} />)}</g>
+        <g clipPath={`url(#${dotClipId})`}>{path.dots.map((dot, index) => <circle key={`d${index}`} cx={dot.x} cy={dot.y}
+          r={path.reference ? 4 : 3} className={styles.dot} style={{ fill: path.colour }} />)}</g>
+      </g>)}
+    </g>
+    {paths.map(path => path.labelAt && <text key={`l${path.lapId}`} className={styles.endLabel} data-reference={path.reference || undefined}
+      x={path.labelAt.x} y={path.labelAt.y} textAnchor={path.labelAt.anchor}>{path.label}</text>)}
+  </svg>;
+}
+
+export function RangeStatsList({ props }: { props: PlotProps }) {
+  const rows = useMemo(() => referenceFirst(props.series, props.referenceId).map(entry => {
+    const stats = rangeStats(entry.segments, props.range);
+    return {
+      lapId: entry.lap.lapId, style: props.styles[entry.lap.lapId], count: formatCount(stats.count),
+      label: lapChipText(entry.lap, entry.lap.lapId === props.referenceId, props.names), text: rangeStatsText(stats, props.info),
+    };
+  }), [props.series, props.referenceId, props.range, props.info, props.names, props.styles]);
+  return <div className={styles.stats}>
+    <table className={styles.statsTable}>
+      <caption className={styles.statsTitle}>{plotCopy.statsTitle(rangeLabel(props.range, props.axis))}</caption>
+      <thead><tr>
+        <th scope="col" data-col="lap">{rangeStatsCopy.lap}</th>
+        <th scope="col">{rangeStatsCopy.min}</th>
+        <th scope="col">{rangeStatsCopy.max}</th>
+        <th scope="col">{rangeStatsCopy.mean}</th>
+        <th scope="col">{rangeStatsCopy.samples}</th>
+      </tr></thead>
+      <tbody>{rows.map(row => <tr key={row.lapId}>
+        <th scope="row" data-col="lap">
+          <svg className={styles.statsSwatch} viewBox="0 0 16 8" aria-hidden="true" focusable="false" data-series="">
+            <line x1="1" y1="4" x2="15" y2="4" style={{ stroke: row.style?.colour ?? seriesPalette[0] }} strokeDasharray={row.style?.dash || undefined} />
+          </svg>
+          {row.label}
+        </th>
+        {row.text.empty
+          ? <td colSpan={4} data-col="lap" data-empty="">{row.text.text}</td>
+          : <><td>{row.text.min}</td><td>{row.text.max}</td><td>{row.text.mean}</td><td>{row.count}</td></>}
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+function PlotFrame({ props }: { props: PlotProps }) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const sliderRef = useRef<HTMLDivElement>(null);
+  const { width, height } = useElementSize(frameRef);
+  const model = usePlotModel(props, width, height);
+  const tolerance = model.domain ? (model.domain[1] - model.domain[0]) / Math.max(1, model.box.width) * 4 : 0;
+  return <>
+    <div ref={frameRef} className={styles.plot} data-size={props.size}>
+      {width > 0 && height > 0 && <PlotSvg props={props} model={model} width={width} height={height} />}
+      {width > 0 && height > 0 && model.domain && <CursorOverlay box={model.box} width={width} height={height} domain={model.domain}
+        extent={props.extent} axis={props.axis} title={props.title} cursorMode={props.cursorMode} sliderRef={sliderRef}
+        onRange={props.onRange} onFocusToggle={props.onFocusToggle} onMessage={props.onMessage} />}
+      {model.domain && !model.yDomain && <p className={styles.plotMessage}>{rangeStatsCopy.empty}</p>}
+    </div>
+    <CursorReadout series={props.series} info={props.info} axis={props.axis} title={props.title} referenceId={props.referenceId}
+      names={props.names} tolerance={tolerance} sliderRef={sliderRef} />
+  </>;
+}
+
+function LoadedPlot({ props }: { props: Props }) {
+  const { load, ...rest } = props;
+  const series = useMemo(() => load(), [load]);
+  const plot: PlotProps = { ...rest, series };
+  return <>
+    <PlotFrame props={plot} />
+    <RangeStatsList props={plot} />
+  </>;
 }
 
 export function LineChartPanel(props: Props) {
-  const { dispatch } = useDispatch();
-  const { store } = useStore();
-  const {
-    selectedLaps,
-    selectedLapsColors,
-    domain,
-    primaryLapId,
-    tooltipCoordinate,
-  } = store;
-  const { laps } = props;
-
-  // if it has a domain set up, then filter the charts, otherwise render lapsData
-  let filteredLapsData: { [lapId: string]: TelemetryData[] } = {};
-  let xScaleOfFirstLap: AxisScale<AxisScaleOutput>;
-
-  Object.keys(selectedLaps).forEach((lapId: string) => {
-    const lap = selectedLaps[lapId];
-
-    const startIndex = laps.findIndex((l) => l.sessionTime === lap.startTime);
-    const endIndex = laps.findIndex((l) => l.sessionTime === lap.endTime);
-
-    let lapData = laps.slice(startIndex, endIndex);
-    if (domain && !props.brush) {
-      const getY = (d: TelemetryData): number =>
-        d[props.parameter as keyof TelemetryData] as number;
-
-      lapData = lapData.filter((telemetryData: TelemetryData) => {
-        const x = getX(telemetryData);
-        const y = getY(telemetryData);
-        return x > domain.x0 && x < domain.x1 && y > domain.y0 && y < domain.y1;
-      });
-    }
-
-    filteredLapsData = {
-      ...filteredLapsData,
-      [lapId]: lapData,
-    };
-
-    xScaleOfFirstLap = scaleLinear({
-      domain: extent(
-        filteredLapsData[lapId],
-        (datum: TelemetryData) => datum.lap_distance
-      ) as ContinuousDomain,
-    });
-  });
-
-  const handleTooltip = (
-    event: React.TouchEvent<SVGRectElement> | React.MouseEvent<SVGRectElement>,
-    xScale: any
-  ) => {
-    let { x } = localPoint(event) || { x: 0 };
-    x -= 50;
-
-    const invertedX = xScale.invert(x);
-
-    dispatch({ type: TRIGGER_TOOLTIP, coordinate: invertedX });
-  };
-
-  const hideTooltip = () => {
-    dispatch({ type: TRIGGER_TOOLTIP, coordinate: undefined });
-  };
-
-  if (!primaryLapId) {
-    return <div />;
-  }
-
-  const maxLapDistances = Object.keys(selectedLaps).map((lapId: string) => {
-    const lapData = filteredLapsData[lapId];
-    const lapDistance = lapData.map(d => d.lap_distance);
-    return Math.max(...lapDistance);
-  });
-
-  const maxLapDistance = Math.max(...maxLapDistances);
-  const tDiffx: Array<number> = linspace(0,maxLapDistance,1000);
-
-  const deltaTimes: DeltaTimes = {};
-
-  Object.keys(selectedLaps).forEach((lapId: string) => {
-    const isPrimaryLap = lapId === primaryLapId;
-
-    const lapData = filteredLapsData[lapId];
-    const lapDistance = lapData.map(d => d.lap_distance);
-    const lapTime = lapData.map(d => d.lap_time);
-    const scalar = maxLapDistance / Math.max(...lapDistance);
-    const scaledLapDistance = lapDistance.map(d => d * scalar);
-    const interpolator = scaleLinear().domain(scaledLapDistance).range(lapTime);
-    const interpolatedTimes = tDiffx.map((d) => interpolator(d) as number);
-    deltaTimes[lapId] = {
-      lapId,
-      tDiffx,
-      interpolatedTimes,
-      isPrimaryLap,
-      deltaTime: [],
-    }
-  });
-
-  const baseline = deltaTimes[primaryLapId].interpolatedTimes;
-
-  Object.keys(deltaTimes).forEach((lapId: string) => {
-    const { tDiffx, interpolatedTimes } = deltaTimes[lapId];
-    const deltaTime = interpolatedTimes.map((t,i) => ({x: tDiffx[i], y: t - baseline[i]}));
-    deltaTimes[lapId].deltaTime = deltaTime;
-  });
-
-  // get min value of all delta times
-  const minDeltaTimes = Object.keys(deltaTimes).map((lapId: string) => {
-    const { deltaTime } = deltaTimes[lapId];
-    const dts = deltaTime.map(d => d.y);
-    return Math.min(...dts);
-  });
-
-  const minDeltaTime = Math.min(...minDeltaTimes);
-
-  // get max value of all delta times
-  const maxDeltaTimes = Object.keys(deltaTimes).map((lapId: string) => {
-    const { deltaTime } = deltaTimes[lapId];
-    const dts = deltaTime.map(d => d.y);
-    return Math.max(...dts);
-  });
-
-  const maxDeltaTime = Math.max(...maxDeltaTimes);
-
-  return (
-    <ParentSize>
-      {(parent) => {
-        const tooltip =
-          tooltipCoordinate &&
-          generateTooltip(
-            props.parameter,
-            selectedLaps,
-            filteredLapsData,
-            tooltipCoordinate,
-            parent,
-            primaryLapId
-          );
-
-        return (
-          <>
-            {(!selectedLaps || Object.keys(selectedLaps).length === 0) && (
-              <div
-                className={classnames(
-                  styles.loadLapMessage,
-                  props.brush && styles.brushLapMessage
-                )}
-              >
-                <FiActivity className={styles.icon} />
-                Select a lap to graph telemetry
-              </div>
-            )}
-            <svg
-              id="lineChartWrapper"
-              width={parent.width}
-              height={"100%"}
-              className={styles.lineChartWrapper}
-            >
-              {/* Renders charts for each lap */}
-              {Object.keys(selectedLaps).map((lapId: string, index: number) => {
-                return props.brush ? (
-                  <BrushChart
-                    key={`brush-chart-${lapId}`}
-                    color={selectedLapsColors[lapId]}
-                    records={filteredLapsData[lapId]}
-                    scaleRecords={filteredLapsData[primaryLapId]}
-                    deltaTimes={deltaTimes[lapId]}
-                    deltaTimeRange={[minDeltaTime, maxDeltaTime]}
-                    parent={parent}
-                    parameter={props.parameter}
-                    index={index}
-                    lapId={lapId}
-                    tooltip={tooltip}
-                  />
-                ) : (
-                  <LineChart
-                    key={`line-chart-${lapId}`}
-                    index={index}
-                    filteredRecords={filteredLapsData[lapId]}
-                    scaleRecords={filteredLapsData[primaryLapId]}
-                    color={selectedLapsColors[lapId]}
-                    parent={parent}
-                    handleTooltip={handleTooltip}
-                    hideTooltip={hideTooltip}
-                    parameter={props.parameter}
-                    lapId={lapId}
-                    tooltip={tooltip}
-                  />
-                );
-              })}
-              {/* Renders lower axis */}
-              {xScaleOfFirstLap?.range([0, parent.width - 50]) && (
-                <Group left={50} key={"axis-bottom"}>
-                  <AxisBottom
-                    top={CHART_HEIGHT - 5}
-                    hideAxisLine={true}
-                    tickLabelProps={tickLabelProps}
-                    scale={xScaleOfFirstLap}
-                    tickFormat={(v: any) => `${v}m`}
-                  />
-                </Group>
-              )}
-
-              {tooltip && !props.brush && (
-                <Line
-                  from={{
-                    x: tooltip.tooltipLeft + 50,
-                    y: BRUSH_HEIGHT + 30,
-                  }}
-                  to={{
-                    x: tooltip.tooltipLeft + 50,
-                    y: -25,
-                  }}
-                  stroke={"rgba(255,255,255,0.3)"}
-                  strokeWidth={2}
-                  pointerEvents="none"
-                  strokeDasharray="5,2"
-                />
-              )}
-            </svg>
-            {tooltip &&
-              !props.brush &&
-              renderTooltip(
-                selectedLaps,
-                selectedLapsColors,
-                tooltip,
-                primaryLapId
-              )}
-          </>
-        );
-      }}
-    </ParentSize>
-  );
+  return <OffscreenPlaceholder className={styles.frame}>
+    <LoadedPlot props={props} />
+  </OffscreenPlaceholder>;
 }
-
-const renderTooltip = (
-  selectedLaps: SelectedLaps,
-  selectedLapsColors: SelectedLapsColors,
-  tooltip: any,
-  primaryLapId: string
-) => {
-  return (
-    <TooltipWithBounds
-      top={tooltip.relativeTop + tooltip.tooltipTop[primaryLapId] - 15}
-      left={tooltip.tooltipLeft - 55}
-      style={{
-        ...defaultStyles,
-        display: "flex",
-        flexDirection: "column",
-        backgroundColor: "rgba(255,255,255,0.85)",
-      }}
-    >
-      <>
-        <span>{tooltip.lapDistance.toFixed(1)}m</span>
-        {Object.keys(selectedLaps).map((lapId: string) => (
-          <div key={`tooltip-${lapId}`} className={styles.tooltipDataWrapper}>
-            <div
-              style={{
-                backgroundColor: selectedLapsColors[lapId],
-              }}
-              className={styles.tooltipDataColor}
-            />
-            <span key={`tooltip-data-${lapId}`}>
-              {tooltip.tooltipData[lapId].toFixed(3)}
-            </span>
-          </div>
-        ))}
-      </>
-    </TooltipWithBounds>
-  );
-};
-
-const generateTooltip = (
-  parameter: any,
-  selectedLaps: any,
-  filteredLapsData: any,
-  invertedX: any,
-  parent: any,
-  primaryLapId: string
-) => {
-  const xBrushMax = Math.max(parent.width, 0);
-
-  const xScale = scaleLinear<number>({
-    range: [0, xBrushMax],
-    domain: extent(filteredLapsData[primaryLapId], getX) as any,
-  });
-
-  const rowHeight = (CHART_HEIGHT * 90) / 100;
-  const getY = (d: any) => d[parameter];
-  const yScale = scaleLinear({
-    domain: extent(filteredLapsData[primaryLapId], getY) as any,
-    nice: true,
-  });
-  yScale.range([rowHeight, 0]);
-
-  const tooltipData: any = {};
-  const tooltipTop: any = {};
-
-  Object.keys(selectedLaps).forEach((lapId: string) => {
-    const selectedLap = filteredLapsData[lapId];
-    const index = bisectLapDistance(selectedLap, invertedX, 1);
-
-    const d0 = selectedLap[index - 1];
-    const d1 = selectedLap[index];
-
-    let data = d0;
-
-    if (d1 && d1.lapDistance) {
-      data =
-        invertedX.valueOf() - d0.lapDistance >
-        d1.lapDistance - invertedX.lapDistance
-          ? d1
-          : d0;
-    }
-
-    if (!data) {
-      return;
-    }
-
-    if (!tooltipData[lapId]) {
-      tooltipData[lapId] = {};
-    }
-
-    tooltipData[lapId] = data[parameter];
-    tooltipTop[lapId] = yScale(data[parameter]);
-  });
-
-  const tooltipLeft = xScale(invertedX);
-
-  return {
-    tooltipData,
-    tooltipLeft,
-    tooltipTop: tooltipTop,
-    relativeTop: 0,
-    lapDistance: invertedX,
-    parameter: parameter,
-  };
-};

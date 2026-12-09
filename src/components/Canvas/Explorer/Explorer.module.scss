@@ -1,133 +1,76 @@
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
+@use "styles/mixins" as m;
 
-.explorerWrapper {
+.view {
   display: flex;
   flex-direction: column;
-  color: white;
-  align-items: center;
-  justify-content: center;
-  margin: auto;
-  // width: calc(100% - 100px);
-  width: 100%;
+  gap: var(--rh-space-4);
+  min-width: 0;
+  padding-top: var(--rh-space-5);
+
+  &[data-over] {
+    outline: var(--rh-focus-width) dashed var(--rh-text);
+    outline-offset: calc(var(--rh-space-2) * -1);
+    @include m.forced-state(outline-color);
+  }
+
+  @include m.bp("phone") {
+    gap: var(--rh-space-3);
+    padding-top: var(--rh-space-4);
+  }
 }
 
-.titleWrapper {
-  position: absolute;
-  z-index: 1;
-  top: 12px;
-  right: 15px;
-}
-
-.table {
-  // font-family: arial, sans-serif;
-  border-collapse: collapse;
-  width: 100%;
-  overflow: scroll;
-}
-
-.trackFlag {
-  width: 18px;
-  margin-left: 10px;
-  margin-right: 12px;
-}
-
-.td {
-  text-align: left;
-  padding: 10px 20px;
-}
-
-.tr:nth-child(even) {
-  background-color: #1b2337;
-}
-
-.tr:nth-child(odd) {
-  background-color: #141a30;
-}
-
-.noRecordingsText {
-  position: absolute;
-  top: calc(50% - 12px);
-  left: calc(50% - 150px);
-  width: 300px;
-  height: 24px;
-  text-align: center;
-}
-
-.syncStatus {
+.header {
   display: flex;
-  justify-content: center;
+  flex-wrap: wrap;
   align-items: center;
-  width: 50px;
+  justify-content: space-between;
+  gap: var(--rh-space-2) var(--rh-space-4);
+  min-width: 0;
+}
 
-  .progressBar {
-    width: 100%;
-    height: 10px;
-    border-radius: 5px;
-    border: 1px solid #fff;
-    overflow: hidden;
+.heading {
+  margin: 0;
+  @include m.type("2xl");
 
-    .innerBar {
-      height: 100%;
-      background-color: white;
-      transition: width 0.2s ease-in-out;
-    }
+  @include m.bp("phone") {
+    @include m.type("xl");
   }
 }
 
-.weatherInformation {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
+.hiddenHeading {
+  @include m.visually-hidden;
+}
 
-  .separator {
-    background-color: white;
-    height: 16px;
-    margin-left: 5px;
-    margin-right: 8px;
-    width: 1px;
-  }
+.notice {
+  min-width: 0;
+}
 
-  .temperatureWrapper {
-    display: flex;
-    flex-direction: row;
-    width: 105px;
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rh-space-5);
+  align-items: start;
+  min-width: 0;
 
-    .temperatureIcon {
-      width: 16px;
-      margin-right: 5px;
-    }
-
-    .temperatureInfo {
-      font-size: 16px;
-      margin-right: 10px;
-      align-items: center;
-      display: flex;
-      flex-direction: row;
-      justify-content: center;
-    }
+  &[data-layout="split"] {
+    grid-template-columns: 360px minmax(0, 1fr);
   }
 }
 
-.icon {
-  width: 20px;
-  height: 20px;
+.detailColumn {
+  position: sticky;
+  top: calc(var(--rh-sticky-offset) + var(--rh-space-4));
+  min-width: 0;
+  max-height: calc(100vh - var(--rh-sticky-offset) - var(--rh-space-6));
+  padding: var(--rh-space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: var(--rh-border-width) solid var(--rh-border);
+  border-radius: var(--rh-radius-lg);
+  background: var(--rh-surface);
 }
 
-.loadingIcon {
-  animation-name: spin;
-  animation-duration: 1500ms;
-  animation-iteration-count: infinite;
-  animation-timing-function: linear;
-}
-
-.tr:hover {
-  background-color: black;
-  cursor: pointer;
+.prompt {
+  margin: 0;
+  color: var(--rh-text-muted);
 }

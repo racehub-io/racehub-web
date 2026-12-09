@@ -1,0 +1,79 @@
+@use "styles/mixins" as m;
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-3);
+}
+
+.title {
+  margin: 0;
+  @include m.type("lg");
+}
+
+.lead {
+  margin: 0;
+  color: var(--rh-text-muted);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+  min-width: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-2);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+  min-width: 0;
+  padding: var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  background: var(--rh-raised);
+}
+
+.message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.partsTitle {
+  margin: 0;
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--rh-space-1) var(--rh-space-3);
+  min-width: 0;
+}
+
+.size {
+  color: var(--rh-text-muted);
+  @include m.numeric;
+}
+
+.note {
+  margin: 0;
+  color: var(--rh-text-muted);
+}

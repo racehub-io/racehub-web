@@ -1,0 +1,49 @@
+@use "styles/mixins" as m;
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+}
+
+.label {
+  color: var(--rh-text);
+  @include m.type("sm");
+  @include m.numeric;
+}
+
+.track {
+  display: block;
+  height: var(--rh-space-2);
+  overflow: hidden;
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-sm);
+  background: var(--rh-inset);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--rh-text);
+
+  @include m.forced-colors { background: Highlight; forced-color-adjust: none; }
+}
+
+.progress[data-error="true"] .fill { background: var(--rh-danger); }
+.progress[data-error="true"] .track { border-color: var(--rh-danger); }
+
+.error {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rh-space-1);
+  margin: 0;
+  color: var(--rh-danger);
+  @include m.type("sm");
+}

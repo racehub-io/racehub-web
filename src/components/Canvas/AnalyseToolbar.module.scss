@@ -1,0 +1,133 @@
+@use "styles/mixins" as m;
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--rh-space-2) var(--rh-space-4);
+  min-width: 0;
+  padding: var(--rh-space-3) 0;
+  border-bottom: var(--rh-border-width) solid var(--rh-border);
+
+  &[data-compact] {
+    align-items: center;
+    gap: var(--rh-space-2);
+  }
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--rh-space-2);
+  margin-left: auto;
+}
+
+.status {
+  display: contents;
+}
+
+.toolbar > .status {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-1) var(--rh-space-4);
+  order: 3;
+}
+
+.toolbar > .end {
+  order: 2;
+}
+
+.hint,
+.reason {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--rh-space-1);
+  min-height: var(--rh-control-height);
+  color: var(--rh-text);
+}
+
+.help {
+  min-height: 24px;
+  padding: 0 var(--rh-space-1);
+
+  @include m.coarse-target;
+}
+
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-1) var(--rh-space-2);
+  min-width: 0;
+  min-height: var(--rh-control-height);
+
+  &[data-inline] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.rangeForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rh-space-2);
+  min-width: min(280px, 100%);
+
+  .hint { grid-column: 1 / -1; }
+}
+
+.summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rh-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  @include m.type("sm");
+}
+
+.sheet,
+.sheetControls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-4);
+  min-width: 0;
+}
+
+.sheetSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+}
+
+.sheetTitle {
+  margin: 0;
+  @include m.type("sm");
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.sheetItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rh-space-1);
+}

@@ -1,53 +1,254 @@
-@import "styles/colors.scss";
+@use "styles/mixins" as m;
 
-.lineChartWrapper {
-  cursor: pointer;
+.panelSlot {
+  min-width: 0;
 }
 
-.rowName {
-  fill: $color-white;
+.titleButton {
+  max-width: 100%;
+  min-height: var(--rh-control-height);
+  margin: calc(var(--rh-space-1) * -1) 0;
+  padding: 0 var(--rh-space-2);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
-.tooltipData {
+.chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.tooltipDataWrapper {
+.panelTitle {
+  &:focus { outline: none; }
+  &:focus-visible { @include m.focus-ring; }
+}
+
+.frame {
+  min-height: 260px;
+}
+
+.offscreen {
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  margin-top: 5px;
-}
-
-.tooltipDataColor {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 5px;
-}
-
-.loadLapMessage {
-  cursor: default;
-  opacity: 0.75;
-  width: 250px;
-  height: 100px;
-  color: white;
-  display: flex;
-  font-family: "Kanit";
-  position: absolute;
-  text-align: center;
-  top: calc(50% - 30px);
-  left: calc(50% - 125px);
-  justify-content: center;
-  align-items: center;
   flex-direction: column;
-
-  .icon {
-    width: 35px;
-    height: 35px;
-    margin-bottom: 15px;
-  }
+  gap: var(--rh-space-2);
+  min-width: 0;
 }
 
-.brushLapMessage {
-  top: calc(50% - 50px);
+.plot {
+  position: relative;
+  height: 260px;
+  min-width: 0;
+
+  &[data-size="delta"] { height: 220px; }
+  &[data-size="focus"] { height: max(520px, calc(100vh - var(--rh-sticky-offset) - 300px)); }
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.plotArea {
+  fill: var(--rh-inset);
+}
+
+.grid {
+  stroke: var(--rh-grid);
+  stroke-width: 1;
+}
+
+.zero {
+  stroke: var(--rh-text-muted);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--rh-text-muted);
+  font-size: var(--rh-type-xs-size);
+  font-weight: var(--rh-type-xs-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.axisTitle {
+  fill: var(--rh-text-muted);
+  font-size: var(--rh-type-xs-size);
+  font-weight: var(--rh-type-xs-weight);
+}
+
+.line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dot {
+  stroke: var(--rh-inset);
+  stroke-width: 1;
+}
+
+.endLabel {
+  fill: var(--rh-text);
+  paint-order: stroke;
+  stroke: var(--rh-inset);
+  stroke-width: 3px;
+  font-size: var(--rh-type-xs-size);
+  font-weight: var(--rh-type-xs-weight);
+  font-variant-numeric: tabular-nums;
+
+  &[data-reference] { font-weight: var(--rh-type-lg-weight); }
+}
+
+.overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.band {
+  fill: var(--rh-range);
+  fill-opacity: 0.8;
+  stroke: var(--rh-control);
+  stroke-width: 1;
+}
+
+.bandEdge {
+  stroke: var(--rh-control);
+  stroke-width: 2;
+}
+
+.cursorLine {
+  stroke: var(--rh-cursor);
+  stroke-width: 1;
+  stroke-dasharray: 4 2;
+}
+
+.cursorLabel {
+  fill: var(--rh-text);
+  paint-order: stroke;
+  stroke: var(--rh-inset);
+  stroke-width: 3px;
+  font-size: var(--rh-type-xs-size);
+  font-weight: var(--rh-type-xs-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider {
+  position: absolute;
+  touch-action: pan-y;
+  cursor: crosshair;
+
+  &[data-cursor-mode] { touch-action: none; }
+  &:focus { outline: none; }
+  &:focus-visible { @include m.focus-ring(0); }
+}
+
+.plotMessage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rh-space-1) var(--rh-space-3);
+  min-height: var(--rh-type-sm-line);
+  @include m.type("sm");
+  @include m.numeric;
+}
+
+.readoutKey {
+  color: var(--rh-text-muted);
+}
+
+.readoutX {
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.readoutLine {
+  &[data-state="gap"],
+  &[data-state="outside"] { color: var(--rh-text-muted); }
+}
+
+.readoutHint {
+  color: var(--rh-text-muted);
+}
+
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--rh-text-muted);
+  @include m.type("xs");
+  @include m.numeric;
+}
+
+.statsTitle {
+  margin: 0;
+  text-align: start;
+}
+
+.statsTable {
+  align-self: flex-start;
+  max-width: 100%;
+  border-collapse: collapse;
+
+  td,
+  th {
+    padding: 0 var(--rh-space-2);
+    color: var(--rh-text);
+    font-weight: inherit;
+    text-align: end;
+    vertical-align: top;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead th { color: var(--rh-text-muted); }
+  td:first-child, th:first-child { padding-left: 0; }
+  [data-col="lap"] { min-width: 7em; text-align: start; }
+  [data-empty] { color: var(--rh-text-muted); }
+}
+
+.statsSwatch {
+  width: 16px;
+  height: 8px;
+  margin-right: var(--rh-space-1);
+  vertical-align: middle;
+
+  line { fill: none; stroke-width: 3; }
+}
+
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  @include m.type("sm");
+}
+
+.reasonHeadline {
+  margin: 0;
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.reasonList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--rh-text-muted);
 }

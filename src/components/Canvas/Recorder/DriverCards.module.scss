@@ -1,0 +1,113 @@
+@use "styles/mixins" as m;
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+  min-width: 0;
+}
+
+.caption {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: var(--rh-border-width) solid var(--rh-border);
+  border-radius: var(--rh-radius-md);
+  background: var(--rh-surface);
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--rh-space-1);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--rh-space-2) var(--rh-space-3);
+  border-bottom: var(--rh-border-width) solid var(--rh-border);
+  outline: none;
+  cursor: pointer;
+  @include m.numeric;
+
+  &:last-child { border-bottom: 0; }
+
+  &[aria-selected="true"] {
+    background: var(--rh-selected);
+    box-shadow: inset var(--rh-selection-bar) 0 0 var(--rh-text);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 var(--rh-focus-width) var(--rh-text);
+  }
+
+  &[aria-selected="true"]:focus-visible {
+    box-shadow:
+      inset var(--rh-selection-bar) 0 0 var(--rh-text),
+      inset 0 0 0 var(--rh-focus-width) var(--rh-text);
+  }
+
+  @include m.forced-colors {
+    &:focus-visible {
+      outline: var(--rh-focus-width) solid Highlight;
+      outline-offset: calc(-1 * var(--rh-focus-width));
+    }
+
+    &[aria-selected="true"] {
+      border-left: var(--rh-selection-bar) solid Highlight;
+    }
+  }
+}
+
+.first,
+.second {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: var(--rh-space-1) var(--rh-space-3);
+  min-width: 0;
+}
+
+.position {
+  flex: none;
+  min-width: 1.5rem;
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.driver {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lap {
+  flex: none;
+  color: var(--rh-text-muted);
+  white-space: nowrap;
+}
+
+.age {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.second {
+  flex-wrap: wrap;
+  padding-left: calc(1.5rem + var(--rh-space-3));
+  @include m.type("sm");
+}
+
+.note {
+  color: var(--rh-text-muted);
+}

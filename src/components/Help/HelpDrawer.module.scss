@@ -1,0 +1,46 @@
+@use "styles/mixins" as m;
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-4);
+  min-width: 0;
+}
+
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rh-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topic {
+  min-height: var(--rh-control-height);
+  padding: 0 var(--rh-space-2);
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-sm);
+  color: var(--rh-text-muted);
+  background: transparent;
+  @include m.type("sm");
+  @include m.coarse-target(false);
+
+  &:hover { border-color: var(--rh-control-hover); color: var(--rh-text); }
+
+  &[aria-current="true"] {
+    border-color: var(--rh-text);
+    color: var(--rh-text);
+    background: var(--rh-selected);
+    font-weight: var(--rh-type-lg-weight);
+
+    @include m.forced-state;
+  }
+}
+
+.pageLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--rh-control-height);
+  @include m.coarse-target(false);
+}

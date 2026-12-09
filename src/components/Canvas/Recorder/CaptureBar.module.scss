@@ -1,0 +1,197 @@
+@use "styles/mixins" as m;
+
+.bar {
+  position: sticky;
+  top: var(--rh-shell-offset, 0px);
+  z-index: var(--rh-layer-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rh-space-2) var(--rh-space-4);
+  min-height: var(--rh-capture-bar-height);
+  margin: 0 calc(-1 * var(--rh-gutter));
+  padding: var(--rh-space-2) var(--rh-gutter);
+  border-bottom: var(--rh-border-width) solid var(--rh-border);
+  background: var(--rh-bg);
+
+  @include m.bp("phone") {
+    flex-wrap: nowrap;
+    gap: var(--rh-space-2);
+    padding-block: 0;
+  }
+}
+
+.state {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+
+  @include m.bp("phone") {
+    flex-basis: auto;
+  }
+}
+
+.lead {
+  display: flex;
+  align-items: center;
+  gap: var(--rh-space-1) var(--rh-space-2);
+  min-width: 0;
+  margin: 0;
+  @include m.type("lg");
+  @include m.numeric;
+
+  @include m.bp("phone") {
+    @include m.type("md");
+    font-weight: var(--rh-type-lg-weight);
+  }
+}
+
+.bar[data-tone="rec"] .leadText { color: var(--rh-rec); }
+.bar[data-tone="warn"] .lead { color: var(--rh-warn); }
+.bar[data-tone="danger"] .lead { color: var(--rh-danger); }
+
+.leadText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  @include m.bp("phone") {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &[data-named] {
+      @include m.visually-hidden;
+    }
+  }
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--rh-type-md-weight);
+
+  @include m.bp("phone") {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--rh-type-lg-weight);
+  }
+}
+
+.detail {
+  color: var(--rh-text-muted);
+  font-weight: var(--rh-type-md-weight);
+  @include m.type("md");
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  white-space: nowrap;
+}
+
+.rec {
+  flex: none;
+  border-color: var(--rh-rec);
+  background: var(--rh-rec-fill);
+}
+
+.glyph {
+  flex: none;
+}
+
+.summary,
+.summaryBelow {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+  overflow-wrap: anywhere;
+}
+
+.summaryBelow {
+  padding-top: var(--rh-space-2);
+}
+
+.below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-2) var(--rh-space-3);
+  min-width: 0;
+  padding-top: var(--rh-space-2);
+}
+
+.belowText,
+.reason {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  @include m.numeric;
+}
+
+.belowText {
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.below[data-tone="warn"] .belowText { color: var(--rh-warn); }
+.below[data-tone="danger"] .belowText { color: var(--rh-danger); }
+
+.reason {
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--rh-space-2);
+  max-width: 100%;
+
+  @include m.bp("phone") {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+}
+
+.primary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--rh-space-1);
+  min-width: 0;
+  max-width: 22rem;
+  text-align: end;
+}
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-2);
+  min-width: 0;
+
+  &:empty { display: none; }
+}
+
+.loss {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rh-space-2);
+  margin: 0;
+  padding: var(--rh-space-2) var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-danger);
+  border-radius: var(--rh-radius-sm);
+  color: var(--rh-danger);
+  background: var(--rh-danger-fill);
+  font-weight: var(--rh-type-lg-weight);
+  @include m.numeric;
+
+  .glyph { margin-top: 3px; }
+}

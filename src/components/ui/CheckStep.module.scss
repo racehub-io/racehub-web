@@ -1,0 +1,58 @@
+@use "styles/mixins" as m;
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+}
+
+.glyph {
+  margin-top: 2px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  @include m.numeric;
+}
+
+.step[data-tone="proven"] .text { color: var(--rh-ok); }
+.step[data-tone="warn"] .text { color: var(--rh-warn); }
+.step[data-tone="failed"] .text { color: var(--rh-danger); }
+.step[data-tone="recording"] .text { color: var(--rh-rec); }
+.step[data-tone="neutral"] .text,
+.step[data-tone="unknown"] .text { color: var(--rh-text-muted); }
+.step[data-tone="not-checked"] .text { color: var(--rh-text-faint); }
+.step[data-tone="saving"] .text { color: var(--rh-text); }
+
+.name {
+  color: var(--rh-text-muted);
+  font-weight: var(--rh-type-xs-weight);
+}
+
+.plain {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rh-space-2);
+  margin: 0;
+  padding: var(--rh-space-1) var(--rh-space-2);
+  @include m.type("md");
+}
+
+.proof {
+  margin: 0;
+  padding-left: var(--rh-space-4);
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-2);
+  padding-left: calc(var(--rh-space-2) + 16px + var(--rh-space-2));
+}

@@ -1,0 +1,108 @@
+@use "styles/mixins" as m;
+
+.root[data-modal="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--rh-layer-modal);
+}
+
+.root[data-modal="false"] {
+  display: contents;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--rh-bg);
+  opacity: 0.72;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 100vw);
+  max-width: 100vw;
+  border: 0 solid var(--rh-control);
+  color: var(--rh-text);
+  background: var(--rh-surface);
+  animation: slide-right var(--rh-motion-medium) both;
+
+  &:focus { outline: none; }
+  &:focus-visible { @include m.focus-ring(calc(var(--rh-focus-width) * -1)); }
+}
+
+.drawer[data-side="right"] {
+  right: 0;
+  border-left-width: var(--rh-border-width);
+  border-radius: var(--rh-radius-lg) 0 0 var(--rh-radius-lg);
+}
+
+.drawer[data-side="left"] {
+  left: 0;
+  border-right-width: var(--rh-border-width);
+  border-radius: 0 var(--rh-radius-lg) var(--rh-radius-lg) 0;
+  animation-name: slide-left;
+}
+
+.drawer[data-modal="false"] {
+  top: var(--rh-sticky-offset);
+  z-index: var(--rh-layer-drawer);
+}
+
+.drawer[data-modal="true"] {
+  width: min(400px, 100vw);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rh-space-2);
+  padding: var(--rh-space-3) var(--rh-space-3) var(--rh-space-3) var(--rh-space-4);
+  border-bottom: var(--rh-border-width) solid var(--rh-border);
+}
+
+.title {
+  margin: 0;
+  @include m.type("lg");
+  overflow-wrap: anywhere;
+}
+
+.close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--rh-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--rh-space-2);
+  padding: var(--rh-space-3) var(--rh-space-4);
+  border-top: var(--rh-border-width) solid var(--rh-border);
+}
+
+@keyframes slide-right {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+@keyframes slide-left {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}

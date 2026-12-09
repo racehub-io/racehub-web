@@ -1,119 +1,73 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { FiChevronDown } from "react-icons/fi";
-
-import { InfoBox } from "./InfoBox";
-import { Streamgraph } from "../Common/Streamgraph";
-import { AuthenticationModal } from "../Common/AuthenticationModal";
-import { ProfileModal } from "../Common/ProfileModal";
-
-import { Navbar } from "./Navbar";
-import { homeSections } from "./config";
-
-import { useStore } from "../../modules/context";
+import { routePath } from "../../app/routes";
+import { useLibraryCatalogue } from "../../library/useLibraryCatalogue";
+import { useRecorderSummary } from "../../recorder/useRecorder";
+import type { RecorderSummary } from "../../recorder/useRecorder";
+import { browserOnly } from "../../runtime";
+import { replaceWarning } from "../../workspace/openSlot";
+import { ReplaceConfirm } from "../../workspace/ReplaceConfirm";
+import { useOpenSession } from "../../workspace/useOpenSession";
+import { Button, StatusGlyph, uiCopy } from "../ui";
+import { AnalyseFileCard } from "./AnalyseFileCard";
+import { ProjectFooter } from "./ProjectFooter";
+import { RecordCard } from "./RecordCard";
+import { continueLine, entryCardOrder, entryCopy, libraryLine } from "./entryModel";
 import styles from "./Home.module.scss";
 
+const cardOrder = entryCardOrder(browserOnly);
+
+const useRecording: () => RecorderSummary | undefined = browserOnly ? () => undefined : useRecorderSummary;
+
+function useEntryLines() {
+  const catalogue = useLibraryCatalogue();
+  const recorder = useRecording();
+  const { state, openInAnalyse, lastOpenedId } = useOpenSession();
+  const [confirmId, setConfirmId] = useState<string>();
+  const resume = continueLine({ recorder, lastOpenedId: lastOpenedId(), catalogue });
+  const library = libraryLine(catalogue);
+  const open = (id: string) => {
+    if (replaceWarning(state, "open-library").kind === "none") openInAnalyse(id);
+    else setConfirmId(id);
+  };
+  const confirmOpen = () => {
+    const id = confirmId;
+    setConfirmId(undefined);
+    if (id) openInAnalyse(id);
+  };
+  return { resume, library, confirmId, open, confirmOpen, cancelOpen: () => setConfirmId(undefined) };
+}
+
+function EntryLines() {
+  const { resume, library, confirmId, open, confirmOpen, cancelOpen } = useEntryLines();
+  if (!resume && !library) return null;
+  return <div className={styles.lines}>
+    {resume && <div className={styles.line}>
+      <p className={styles.lineText}>{resume.text}</p>
+      <Button variant="secondary" onClick={() => open(resume.id)}>{entryCopy.openInAnalyse}</Button>
+      {confirmId === resume.id && <div className={styles.confirm}>
+        <ReplaceConfirm intent="open-library" onConfirm={confirmOpen} onCancel={cancelOpen} />
+      </div>}
+    </div>}
+    {library && <div className={styles.line}>
+      <p className={styles.lineText}>
+        {library.kind === "error" && <><StatusGlyph tone="failed" className={styles.failGlyph} /> <strong>{uiCopy.errorLead}</strong> </>}
+        {library.text}
+      </p>
+      <Link className={styles.action} to={routePath({ name: "sessions" })}>{entryCopy.goToSessions}</Link>
+    </div>}
+  </div>;
+}
+
 export function Home() {
-  const [scrolled, setScrolled] = useState(false);
-  const [isProfileModalOpen, setProfileModalOpen] = useState(false);
-  const [isAuthModalOpen, setAuthModalOpen] = useState(false);
-  const { store } = useStore();
-  useEffect(() => {
-    const onScroll = (e: Event) => {
-      setScrolled((e.target as Document).documentElement.scrollTop > 50);
-    };
-
-    window.addEventListener("scroll", onScroll);
-
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [scrolled]);
-
-  const openAuthModal = () => {
-    setAuthModalOpen(true);
-  };
-
-  const closeAuthModal = () => {
-    setAuthModalOpen(false);
-  };
-
-  const openProfileModal = () => {
-    setProfileModalOpen(true);
-  };
-
-  const closeProfileModal = () => {
-    setProfileModalOpen(false);
-  };
-
-  return (
-    <div className={styles.homeWrapper}>
-      {isAuthModalOpen && !store.user && (
-        <AuthenticationModal onClose={closeAuthModal} />
-      )}
-      {isProfileModalOpen && store.user && (
-        <ProfileModal onClose={closeProfileModal} />
-      )}
-      <Navbar
-        openAuthModal={openAuthModal}
-        openProfileModal={openProfileModal}
-      />
-      <div className={styles.bannerWrapper}>
-        <div className={styles.banner}>
-          {/*
-          <div className={styles.actionButton}>
-            <div className={styles.content}>
-              SIGN UP FOR EARLY ACCESS
-              <FiChevronRight className={styles.arrow} />
-            </div>
-          </div>
-          */}
-          <div className={styles.text}>
-            <div className={styles.bold}>Dominate</div>
-            <div className={styles.underline}>the competition.</div>
-          </div>
-          <div className={styles.description}>
-            RaceHub is a complete suite of telemetry analysis tools, designed
-            with professional sim racing in mind.
-          </div>
-        </div>
-        <FiChevronDown className={styles.arrowDown} />
-      </div>
-      {homeSections.map((infoBox, index) => (
-        <div key={infoBox.header}>
-          <InfoBox {...infoBox} isLast={homeSections.length - 1 === index} />
-        </div>
-      ))}
-      <Streamgraph width={window.innerWidth} height={300} />
-      <div className={styles.footer}>
-        <div className={styles.column}>
-          <span className={styles.title}>Products</span>
-          <Link target="_blank" rel="noopener noreferrer" to="/analyser">
-            Analyser
-          </Link>
-          {process.env.REACT_APP_CLIENT_DOWNLOAD_URL && (
-            <a href={process.env.REACT_APP_CLIENT_DOWNLOAD_URL} download>
-              Get Client
-            </a>
-          )}
-        </div>
-        <div className={styles.column}>
-          <span className={styles.title}>Community</span>
-          <a
-            href="https://twitter.com/RaceHubNews"
-            target="_blank"
-            className={styles.socialMediaWrapper}
-          >
-            Twitter
-          </a>
-          <a
-            href="https://discord.gg/sEknFdD8a7"
-            target={"_blank"}
-            className={styles.socialMediaWrapper}
-          >
-            Discord
-          </a>
-        </div>
-        <div className={styles.copyright}>© 2022 RaceHub</div>
-      </div>
+  return <div className={styles.entry}>
+    <h1 className={styles.heading} data-route-heading tabIndex={-1}>{entryCopy.heading}</h1>
+    <div className={styles.cards}>
+      {cardOrder.map(id => id === "record"
+        ? <RecordCard key={id} className={styles.card} />
+        : <AnalyseFileCard key={id} className={styles.card} />)}
     </div>
-  );
+    <EntryLines />
+    <ProjectFooter className={styles.footer} />
+  </div>;
 }

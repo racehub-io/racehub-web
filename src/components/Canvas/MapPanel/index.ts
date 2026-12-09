@@ -1,3 +1,1 @@
-import MapPanel from "./MapPanel.container";
-
-export { MapPanel };
+export { MapPanel } from "./MapPanel";

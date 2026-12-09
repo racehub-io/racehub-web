@@ -1,0 +1,130 @@
+@use "styles/mixins" as m;
+
+.popover {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--rh-space-1));
+  z-index: var(--rh-layer-popover);
+  width: min(440px, calc(100vw - 2 * var(--rh-gutter)));
+  max-height: min(70vh, 640px);
+  overflow: auto;
+  padding: var(--rh-space-3);
+  border: var(--rh-border-width) solid var(--rh-control);
+  border-radius: var(--rh-radius-md);
+  color: var(--rh-text);
+  background: var(--rh-raised);
+
+  &[data-align="start"] { left: 0; }
+  &[data-align="end"] { right: 0; }
+}
+
+.finder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-3);
+  min-width: 0;
+}
+
+.count,
+.empty {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+}
+
+.groupTitle {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("xs");
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  width: 100%;
+  min-width: 0;
+  padding: var(--rh-space-2);
+  border: var(--rh-border-width) solid transparent;
+  border-radius: var(--rh-radius-sm);
+  color: var(--rh-text);
+  background: transparent;
+  text-align: start;
+
+  &:hover:not([aria-disabled="true"]) {
+    border-color: var(--rh-control);
+    background: var(--rh-inset);
+  }
+
+  &[aria-disabled="true"] {
+    border-color: transparent;
+    color: var(--rh-text-faint);
+    cursor: not-allowed;
+  }
+
+  @include m.focus-visible;
+  @include m.coarse-target(false);
+}
+
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rh-space-1) var(--rh-space-2);
+  min-width: 0;
+}
+
+.itemLabel {
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.itemUnit {
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.itemKey {
+  min-width: 0;
+  color: var(--rh-text-muted);
+  overflow-wrap: anywhere;
+  @include m.type("xs");
+  font-family: var(--rh-font-mono);
+}
+
+.itemDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+}
+
+.itemReason {
+  color: var(--rh-text);
+}
+
+.item[aria-disabled="true"] .itemReason {
+  color: var(--rh-text-muted);
+}

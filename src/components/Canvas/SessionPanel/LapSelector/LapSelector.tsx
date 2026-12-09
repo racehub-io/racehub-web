@@ -1,124 +1,29 @@
-import React, { useState } from "react";
-import { ColorChangeHandler, GithubPicker } from "react-color";
-import classnames from "classnames";
-import {
-  SELECT_COLOR,
-  SELECT_PRIMARY_LAP,
-  TRIGGER_LAP_SELECTION,
-} from "../../../../modules/race/actions";
-import { useDispatch, useStore } from "../../../../modules/context";
-import styles from "./LapSelector.module.scss";
+import React from "react";
+import { lapLabel } from "../../../../analysis/lapLabels";
+import { lapRowName } from "../../../../analysis/lapStates";
 import { Props } from "./LapSelector.types";
+import styles from "./LapSelector.module.scss";
 
-function millisToMinutesAndSeconds(time: number) {
-  const minutes = Math.floor(time / 60);
-  const s = Number(time % 60);
-  const seconds = Number(s.toFixed(0));
-  const milliseconds = s.toFixed(3).split(".")[1];
+export const lapRowCopy = { selected: "Selected", reference: "Ref" } as const;
 
-  return (
-    minutes + ":" + (seconds < 10 ? "0" : "") + seconds + "." + milliseconds
-  );
-}
-
-export function LapSelector(props: Props) {
-  const [colorPickerOpen, setColorPickerOpen] = useState(false);
-  const { dispatch } = useDispatch();
-  const { store } = useStore();
-  const { selectedLaps, selectedLapsColors, primaryLapId } = store;
-  const { lap, lapNumber } = props;
-
-  const lapTime = lap.endTime ? (lap.endTime - lap.startTime) * 1000 : 0;
-
-  const handleSelectLap = async () => {
-    dispatch({
-      type: TRIGGER_LAP_SELECTION,
-      lap,
-    });
-  };
-
-  const handleSelectPrimaryLap = () => {
-    dispatch({
-      type: SELECT_PRIMARY_LAP,
-      primaryLapId: lap.lapId,
-    });
-  };
-
-  const handleChangeComplete = (color: any) => {
-    dispatch({ type: SELECT_COLOR, lapId: lap.lapId, color: color.hex });
-  };
-
-  const handleColorPicker = () => {
-    setColorPickerOpen((prevValue) => !prevValue);
-  };
-
-  const isLapSelected = !!selectedLaps[lap.lapId];
-
-  const lapIncomplete = lapTime ? `` : `${styles.lapIncomplete}`;
-  const lapClasses = `${styles.lap} ${lapIncomplete}`
-
-  return (
-    <div className={styles.lapWrapper}>
-      <div className={lapClasses} onClick={handleSelectLap}>
-        <div
-          className={styles.status}
-          style={{
-            backgroundColor: isLapSelected
-              ? selectedLapsColors[lap.lapId]
-              : "#cacaca20",
-          }}
-        />
-        <div className={styles.lapInfo}>
-          Lap {lapNumber}
-          <span className={styles.lapTime}>
-            {lapTime ? millisToMinutesAndSeconds(lapTime / 1000) : 'Incomplete'}
-          </span>
-          {lap.participant && (
-            <span className={styles.driverName}>
-              {lap.participant.firstName[0]}. {lap.participant.lastName} ({lap.participant.name}) #{lap.participant.raceNumber}
-            </span>
-          )}
-        </div>
-      </div>{" "}
-      {isLapSelected && (
-        <>
-          <div
-            onClick={handleSelectPrimaryLap}
-            className={classnames(
-              styles.primaryButton,
-              lap.lapId === primaryLapId && styles.selectedPrimaryButton
-            )}
-          >
-            P
-          </div>
-          <div
-            onClick={handleColorPicker}
-            className={classnames(
-              styles.primaryButton,
-              colorPickerOpen && styles.selectedPrimaryButton,
-              styles.colorButton
-            )}
-          >
-            C
-            {colorPickerOpen && (
-              <div
-                style={{
-                  top: "30px",
-                  right: "-8px",
-                  position: "absolute",
-                  zIndex: 1,
-                }}
-              >
-                <GithubPicker
-                  onChangeComplete={handleChangeComplete}
-                  width="100px"
-                  triangle="top-right"
-                />
-              </div>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
+export function LapSelector({ lap, names, top, height, selected, reference, active, state, style, position, setSize, optionRef, onToggle,
+  onKeyDown, onFocus }: Props) {
+  const details = [state.validityText, ...state.pitTexts].filter((text): text is string => Boolean(text));
+  return <div ref={optionRef} role="option" aria-selected={selected} aria-posinset={position} aria-setsize={setSize}
+    aria-label={lapRowName(lap, state, { selected, reference }, names)} tabIndex={active ? 0 : -1}
+    className={styles.lap} data-selected={selected || undefined} style={{ top, height }}
+    onClick={onToggle} onKeyDown={onKeyDown} onFocus={onFocus}>
+    <span className={styles.lapHeading}>
+      {selected && style && <svg className={styles.swatch} viewBox="0 0 16 8" aria-hidden="true" focusable="false" data-series="">
+        <line x1="1" y1="4" x2="15" y2="4" style={{ stroke: style.colour }} strokeDasharray={style.dash || undefined} />
+      </svg>}
+      <span className={styles.label}>{lapLabel(lap)}</span>
+      {reference && <span className={styles.ref}>{lapRowCopy.reference}</span>}
+      {selected && <span className={styles.selectedWord}>{lapRowCopy.selected}</span>}
+    </span>
+    <span className={styles.meta}>
+      <span className={styles.time}>{state.timeText}</span>
+      {details.map(text => <span key={text} className={styles.flag}>{text}</span>)}
+    </span>
+  </div>;
 }

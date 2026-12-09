@@ -1,0 +1,58 @@
+@use "styles/mixins" as m;
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-3);
+  min-width: 0;
+  padding: var(--rh-space-5) var(--rh-space-4);
+  border: var(--rh-border-width) dashed var(--rh-control);
+  border-radius: var(--rh-radius-lg);
+  background: var(--rh-inset);
+}
+
+.zone[data-over] {
+  outline: var(--rh-focus-width) dashed var(--rh-text);
+  outline-offset: var(--rh-focus-offset);
+  background: var(--rh-selected);
+
+  @include m.forced-state(outline-color);
+}
+
+.zone[data-unavailable="true"] {
+  border-color: var(--rh-border);
+}
+
+.prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rh-space-2);
+  margin: 0;
+  @include m.type("md");
+
+  @include m.bp("phone") {
+    flex-direction: column;
+    align-items: stretch;
+
+    > button { width: 100%; }
+  }
+}
+
+.dropPrompt {
+  @include m.coarse-pointer {
+    @include m.visually-hidden;
+  }
+}
+
+.input {
+  @include m.visually-hidden;
+}
+
+.details {
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+
+  > p { margin: 0; }
+  > p + p { margin-top: var(--rh-space-1); }
+}

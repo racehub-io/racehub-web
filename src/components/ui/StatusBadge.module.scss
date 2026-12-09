@@ -1,0 +1,54 @@
+@use "styles/mixins" as m;
+
+.glyph {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  min-width: 12px;
+  min-height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.125em;
+}
+
+.solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.glyph,
+.badge {
+  &[data-tone="proven"] { color: var(--rh-ok); }
+  &[data-tone="not-checked"] { color: var(--rh-text-faint); }
+  &[data-tone="unknown"],
+  &[data-tone="neutral"] { color: var(--rh-text-muted); }
+  &[data-tone="warn"] { color: var(--rh-warn); }
+  &[data-tone="failed"] { color: var(--rh-danger); }
+  &[data-tone="recording"] { color: var(--rh-rec); }
+  &[data-tone="saving"] { color: var(--rh-text); }
+
+  @include m.forced-colors {
+    &[data-tone] { color: inherit; }
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rh-space-1);
+  max-width: 100%;
+  min-height: 20px;
+  padding: 0 var(--rh-space-2);
+  border: var(--rh-border-width) solid var(--rh-border);
+  border-radius: var(--rh-radius-sm);
+  @include m.type("xs");
+  @include m.numeric;
+}
+
+.word {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

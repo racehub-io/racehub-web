@@ -1,0 +1,127 @@
+@use "styles/mixins" as m;
+
+.source,
+.locked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-3);
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  @include m.type("lg");
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-4);
+  min-width: 0;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rh-space-3);
+  min-width: 0;
+
+  @include m.bp("tablet", "up") {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.choice,
+.port {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rh-space-1);
+  min-width: 0;
+}
+
+.label {
+  color: var(--rh-text);
+  @include m.type("sm");
+  font-weight: var(--rh-type-xs-weight);
+}
+
+.portValue {
+  min-height: var(--rh-control-height);
+  display: flex;
+  align-items: center;
+  @include m.numeric;
+}
+
+.hint {
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rh-space-2);
+  min-width: 0;
+}
+
+.line {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  overflow-wrap: anywhere;
+}
+
+.module {
+  color: var(--rh-text);
+  white-space: nowrap;
+}
+
+.about {
+  align-self: stretch;
+  margin-left: calc(-1 * var(--rh-space-2));
+}
+
+.help {
+  margin-left: calc(-1 * var(--rh-space-3));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.stage {
+  font-weight: var(--rh-type-lg-weight);
+}
+
+.summary {
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+}
+
+.edit {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.values {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--rh-space-2) var(--rh-space-4);
+  margin: 0 0 var(--rh-space-3);
+
+  dt {
+    color: var(--rh-text-muted);
+    @include m.type("sm");
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    @include m.numeric;
+  }
+}

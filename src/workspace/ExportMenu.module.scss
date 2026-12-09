@@ -1,0 +1,34 @@
+@use "styles/mixins" as m;
+
+.exportMenu {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+
+  &[data-align="end"] { align-items: flex-end; }
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--rh-space-2);
+  min-width: 0;
+}
+
+.statusText {
+  margin: 0;
+  color: var(--rh-text-muted);
+  @include m.type("sm");
+  @include m.numeric;
+  overflow-wrap: anywhere;
+
+  &:not(:empty) { margin-top: var(--rh-space-1); }
+}
+
+.error {
+  margin-top: var(--rh-space-1);
+}
