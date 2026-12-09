@@ -24,6 +24,7 @@
     "build": "npm run type-check && vite build",
     "type-check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test",
+    "test:e2e": "playwright test",
     "lint": "eslint .",
     "check": "npm run type-check && npm run lint && npm test",
     "preview": "vite preview --host 127.0.0.1",
@@ -39,6 +40,7 @@
   "description": "Free, open source local telemetry recording and analysis for F1, iRacing and rFactor 2.",
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "^22.20.4",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
