@@ -379,7 +379,6 @@ async function startLockedCollector(options, release, lockState) {
                   current.counters = Object.fromEntries(['received', 'rejected', 'dropped', 'rows', 'previewDropped'].filter(key => Number.isSafeInteger(event[key]) && event[key] >= 0).map(key => [key, event[key]]));
                   if (Number.isSafeInteger(event.rows) && event.rows >= 0) current.metadata.rowCount = event.rows;
                   if (typeof event.error === 'string' && event.error) errorMessage = event.error.slice(0, 240);
-                  if (event.dropped > 0) errorMessage = 'The native queue overflowed. The capture counters report missing packets.';
                   sendStatus();
                 }
                 if (event.event === 'sample' && Array.isArray(event.rows)) sendEvent('sample', event.rows.slice(0, 512));
