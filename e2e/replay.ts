@@ -27,7 +27,7 @@ function advance(packet: Buffer, time: number, frame: number): Buffer {
   return next;
 }
 
-export async function replay(year: 2024 | 2025, port: number): Promise<void> {
+export async function replay(year: 2024 | 2025, port: number, inputMode: "extended" | "recorded" = "extended"): Promise<void> {
   const input = await readFile(new URL(`../tests/recordings/${year}.json`, import.meta.url), "utf8");
   const packets: Packet[] = input.trim().split("\n").map(line => JSON.parse(line));
   const telemetry = packets.find(packet => packet.parsed.m_header.m_packetId === 6);
@@ -46,6 +46,14 @@ export async function replay(year: 2024 | 2025, port: number): Promise<void> {
   });
 
   try {
+    if (inputMode === "recorded") {
+      // Send metadata before the telemetry packet so the sampled recorder can include those values.
+      for (const packet of session.filter(item => item.parsed.m_header.m_packetId !== 6)) {
+        await send(Buffer.from(packet.message.data));
+      }
+      await send(telemetryPacket);
+      return;
+    }
     for (const packet of session) await send(Buffer.from(packet.message.data));
     // Advance the two clocks so the chart can plot a line from the recorded values.
     for (let frame = 1; frame <= 6; frame++) {

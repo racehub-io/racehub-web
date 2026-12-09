@@ -7,6 +7,8 @@ import { CaptureBar, PrimaryAction } from "./CaptureBar";
 import { DriverCards } from "./DriverCards";
 import { DriverTable } from "./DriverTable";
 import { FocusedDriver } from "./FocusedDriver";
+import { LiveDashboard } from "./LiveDashboard";
+import { DashboardPanel } from "./DashboardPanel";
 import { columnNotes } from "./monitorView";
 import { ReceiverChecks } from "./ReceiverChecks";
 import { ResultCard } from "./ResultCard";
@@ -117,14 +119,12 @@ function IdleLayout({ model, layout }: { model: LiveViewModel; layout: LiveLayou
       <div className={styles.stage}><ReceiverChecks model={model.checks} compact={false} /></div>
     </div>
     {layout.phone && <div className={styles.record}><PrimaryAction model={model.captureBar} className={styles.recordAction} /></div>}
-    <DriversSection model={model} layout={layout} />
   </>;
 }
 
 function MonitorLayout({ model, layout }: { model: LiveViewModel; layout: LiveLayout }) {
   return <>
     <div className={styles.stage}><ReceiverChecks model={model.checks} compact listOpen={layout.desktop && model.checks.needsAttention} /></div>
-    <DriversSection model={model} layout={layout} />
     <div className={styles.stage}>
       <SourceSetup model={model.setup} summary={model.captureBar.summary.join(" - ")} collapsed={false} />
     </div>
@@ -139,6 +139,9 @@ export function Recorder() {
     <CaptureBar model={model.captureBar} stateId={model.stateId} phone={layout.phone} monitoring={layout.monitoring} />
     {model.result && <ResultCard model={model.result} replace={model.replace} />}
     {layout.monitoring ? <MonitorLayout model={model} layout={layout} /> : <IdleLayout model={model} layout={layout} />}
+    <LiveDashboard renderWidget={(widget, onChange, editing) =>
+      <DashboardPanel widget={widget} model={model} onChange={onChange} editing={editing} />} />
+    <DriversSection model={model} layout={layout} />
     <TimingDetails groups={model.timing} />
   </div>;
 }

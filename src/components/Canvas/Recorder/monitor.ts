@@ -1,15 +1,87 @@
 export const monitorChannels = ["car_position", "lap_number", "lap_distance", "speed", "throttle", "brake", "gear", "engine_rpm"] as const;
 export type MonitorChannel = typeof monitorChannels[number];
+
+const sessionChannels = ["track_length", "air_temperature", "track_temperature", "weather"] as const;
+const lapChannels = ["car_position", "lap_number", "lap_distance", "lap_time", "last_lap_time", "total_distance", "sector", "pit_status"] as const;
+const motionChannels = ["world_x", "world_z"] as const;
+const statusChannels = ["fuel_in_tank", "tyre_age", "tyre_compound"] as const;
+const damageChannels = ["front_left_wing_damage", "front_right_wing_damage", "rear_wing_damage",
+  "floor_damage", "diffuser_damage", "sidepod_damage", "gear_box_damage", "engine_damage"] as const;
+const wheelTemperatures = ["tyre_surface_temperature", "tyre_inner_temperature", "brake_temperature", "tyre_pressure"] as const;
+const wheelDamage = ["tyre_wear", "tyre_damage", "brake_damage"] as const;
+const wheels = ["FL", "FR", "RL", "RR"] as const;
+const wheelDamageChannels = wheelDamage.flatMap(channel => wheels.map(wheel => `${channel}_${wheel}` as const));
+export const dashboardChannels = [
+  ...sessionChannels, ...lapChannels, ...motionChannels, ...statusChannels, ...damageChannels,
+  "speed", "throttle", "brake", "gear", "engine_rpm", "steer", "steer_angle", "clutch", "drs", "engine_temperature",
+  ...wheelTemperatures.flatMap(channel => wheels.map(wheel => `${channel}_${wheel}` as const)),
+  ...wheelDamageChannels,
+] as const;
+export type DashboardChannel = typeof dashboardChannels[number];
 export interface Measurement { value: number; receivedAt: number; time: number; family?: number; clock: "source" | "row" }
+type HistoryPoint = { at: number; value: number; time: number };
 export interface MonitorDriver {
   id: string; name?: string; carIndex?: number; player: boolean;
   receivedAt: number; time: number; family?: number;
   values: Partial<Record<MonitorChannel, Measurement>>;
   speed: Array<{ at: number; value: number; time: number }>;
+  dashboardValues?: Partial<Record<DashboardChannel, Measurement>>;
+  dashboardHistory?: Partial<Record<DashboardChannel, ReadonlyArray<HistoryPoint>>>;
+  laps?: ReadonlyArray<{ number: number; timeMs: number }>;
 }
 export interface MonitorState { drivers: Map<string, MonitorDriver>; rows: number; lastBatchAt?: number; sourceSession?: string }
 export const emptyMonitor = (): MonitorState => ({ drivers: new Map(), rows: 0 });
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+const dashboardClocks = new Map<DashboardChannel, { key: string; family: number }>();
+for (const { channels, key, family } of [
+  { channels: sessionChannels, key: "session_source_time", family: 1 },
+  { channels: lapChannels, key: "lap_source_time", family: 2 },
+  { channels: motionChannels, key: "world_source_time", family: 0 },
+  { channels: statusChannels, key: "status_source_time", family: 7 },
+  { channels: [...damageChannels, ...wheelDamageChannels], key: "damage_source_time", family: 10 },
+]) {
+  for (const channel of channels) dashboardClocks.set(channel, { key, family });
+}
+
+function collectDashboard(driver: MonitorDriver, row: Record<string, unknown> & { sessionTime: number },
+  receivedAt: number, simulator: string, native: boolean): void {
+  const previous = driver.dashboardValues;
+  const values = { ...previous };
+  const history = { ...driver.dashboardHistory };
+  for (const channel of dashboardChannels) {
+    const value = row[channel];
+    if (!finite(value)) continue;
+    const source = dashboardClocks.get(channel);
+    const fieldTime = row[`${channel}_source_time`];
+    const telemetryLap = simulator === "rfactor2" && driver.family === 0 && (channel === "lap_number" || channel === "lap_time");
+    const groupTime = !telemetryLap && source && row[source.key];
+    const sourceTime = finite(fieldTime) ? fieldTime : finite(groupTime) ? groupTime : undefined;
+    const family = simulator === "f1" && sourceTime !== undefined ? source?.family ?? driver.family : driver.family;
+    const old = values[channel];
+    if (simulator === "f1" && native && sourceTime === undefined && source?.family === 1 &&
+      family !== 1 && (channel !== "track_length" || old)) continue;
+    const time = sourceTime ?? row.sessionTime;
+    if (old && time <= old.time) continue;
+    values[channel] = { value, receivedAt, time, family, clock: native || sourceTime !== undefined ? "source" : "row" };
+    const points = history[channel] ?? [];
+    const latest = points.at(-1);
+    if (!latest || time - latest.time >= 0.1 || receivedAt - latest.at > 3_000) {
+      history[channel] = [...points.filter(point => receivedAt - point.at <= 60_000),
+        { at: receivedAt, value, time }].slice(-120);
+    }
+  }
+  driver.dashboardValues = values;
+  driver.dashboardHistory = history;
+  const oldLap = previous?.lap_number;
+  const lap = values.lap_number;
+  const finish = values.last_lap_time;
+  if (oldLap && lap && finish && Number.isSafeInteger(lap.value) && lap.value > 1 &&
+    lap.value === oldLap.value + 1 && lap.time > oldLap.time && finish.time === lap.time && finish.value > 0 &&
+    !driver.laps?.some(item => item.number === oldLap.value)) {
+    driver.laps = [...driver.laps ?? [], { number: oldLap.value, timeMs: finish.value }].slice(-100);
+  }
+}
 export function validMonitorRow(row: unknown): row is Record<string, unknown> & { participantId: string; sessionTime: number } {
   return !!row && typeof row === "object" && !Array.isArray(row) &&
     typeof (row as Record<string, unknown>).participantId === "string" &&
@@ -59,6 +131,7 @@ export function mergeMonitor(previous: MonitorState, rows: unknown[], receivedAt
       if (channel === "speed") driver.speed = [...driver.speed.filter(point => receivedAt - point.at <= 60_000),
         { at: receivedAt, value: row[channel], time }].slice(-120);
     }
+    collectDashboard(driver, row, receivedAt, simulator, native);
     drivers.set(driver.id, driver);
     accepted++;
   }

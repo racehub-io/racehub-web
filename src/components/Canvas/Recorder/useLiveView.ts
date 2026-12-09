@@ -164,6 +164,9 @@ export interface LiveViewModel {
   drivers: DriversModel;
   focused?: FocusedDriverView;
   trace: SpeedTraceView;
+  dashboardMonitor: MonitorState;
+  dashboardNow: number;
+  dashboardSimulator: Simulator;
   preview: PreviewModel;
   replace?: ReplaceModel;
   result?: ResultModel;
@@ -249,7 +252,7 @@ function useFreeze(snapshot: RecorderSnapshot, recording: boolean, shown: Monito
     available, frozen: active !== undefined, toggle, resume,
     ...(active ? { text: liveViewCopy.frozenAt(frozenTime(active.at)) } : {}),
   };
-  return { model, monitor: active?.monitor ?? shown };
+  return { model, monitor: active?.monitor ?? shown, at: active?.at };
 }
 
 function useLiveAnnouncements(snapshot: RecorderSnapshot, recording: boolean): void {
@@ -447,6 +450,9 @@ export function useLiveView(): LiveViewModel {
     },
     ...(selectedRow ? { focused: focusedDriver(selectedRow) } : {}),
     trace: speedTrace(selectedId ? freeze.monitor.drivers.get(selectedId) : undefined, now),
+    dashboardMonitor: freeze.monitor,
+    dashboardNow: freeze.at ?? now,
+    dashboardSimulator: simulator,
     preview,
     ...(replace.model ? { replace: replace.model } : {}),
     ...(result ? { result } : {}),

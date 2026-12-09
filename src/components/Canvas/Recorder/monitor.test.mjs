@@ -110,6 +110,38 @@ test('actual metadata waits for driving data and sampled time stays row context'
   }
 });
 
+test('the dashboard keeps measured weather and wheel values with their own times', () => {
+  const player = telemetry.parsed.m_header.m_playerCarIndex;
+  const wheel = telemetry.parsed.m_carTelemetryData[player].m_tyresSurfaceTemperature[2];
+  const measured = row(telemetry, { tyre_surface_temperature_FL: wheel });
+  const conditions = row(session, { weather: session.parsed.m_weather, track_length: session.parsed.m_trackLength });
+  const before = mergeMonitor(emptyMonitor(), [conditions], observedAt(session), 'f1', true);
+  const after = mergeMonitor(before, [measured], observedAt(telemetry), 'f1', true);
+  const driver = after.drivers.get(measured.participantId);
+  assert.equal(driver.dashboardValues.tyre_surface_temperature_FL.value, wheel);
+  assert.equal(driver.dashboardValues.tyre_surface_temperature_FL.time, measured.sessionTime);
+  assert.equal(driver.dashboardValues.weather.value, conditions.weather);
+  assert.equal(driver.dashboardValues.weather.receivedAt, observedAt(session));
+  assert.equal(driver.dashboardValues.rear_wing_damage, undefined);
+  assert.deepEqual(driver.dashboardHistory.tyre_surface_temperature_FL, [{
+    at: observedAt(telemetry), time: measured.sessionTime, value: wheel,
+  }]);
+});
+
+test('carried dashboard measurements in sampled rows keep the original age', () => {
+  const source = damage.parsed.m_carDamageData[damage.parsed.m_header.m_playerCarIndex];
+  const sample = { ...telemetryRow(telemetry), damage_source_time: damage.parsed.m_header.m_sessionTime,
+    rear_wing_damage: source.m_rearWingDamage };
+  const before = mergeMonitor(emptyMonitor(), [sample], observedAt(telemetry), 'f1', false);
+  const repeated = { ...sample, sessionTime: damage.parsed.m_header.m_sessionTime };
+  const after = mergeMonitor(before, [repeated], observedAt(damage), 'f1', false);
+  const driver = after.drivers.get(sample.participantId);
+  assert.equal(driver.dashboardValues.rear_wing_damage.value, source.m_rearWingDamage);
+  assert.equal(driver.dashboardValues.rear_wing_damage.receivedAt, observedAt(telemetry));
+  assert.equal(driver.dashboardHistory.rear_wing_damage.length, 1);
+  assert.equal(driver.laps, undefined);
+});
+
 test('nearby status snapshots do not shorten the packet-rate window', () => {
   const motion = first(0);
   const packetCount = record => records.filter(item => observedAt(item) <= observedAt(record)).length;

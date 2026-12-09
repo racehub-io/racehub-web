@@ -1,0 +1,134 @@
+.muted,
+.traceAxis {
+  color: var(--rh-text-muted);
+}
+
+.readings,
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: var(--rh-space-2) var(--rh-space-3);
+  margin: 0;
+}
+
+.readings dt,
+.gauge > span {
+  color: var(--rh-text-muted);
+}
+
+.readings dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings {
+  margin-bottom: var(--rh-space-2);
+}
+
+.multiple {
+  display: grid;
+  gap: var(--rh-space-1);
+}
+
+.multiple select {
+  min-width: 0;
+  color: var(--rh-text);
+  background: var(--rh-inset);
+  border: 1px solid var(--rh-control);
+}
+
+.gauge {
+  display: grid;
+  gap: var(--rh-space-1);
+}
+
+.gauge strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge meter {
+  width: 100%;
+}
+
+.chart,
+.track {
+  display: block;
+  width: 100%;
+  max-height: 13rem;
+}
+
+.chart {
+  height: 6.5rem;
+}
+
+.axis,
+.startLine {
+  fill: none;
+  stroke: var(--rh-control);
+}
+
+.startLine {
+  stroke: var(--rh-text);
+  stroke-width: 2;
+}
+
+.marker {
+  fill: var(--rh-series-2);
+  stroke: var(--rh-surface);
+}
+
+.marker[data-player="true"] {
+  fill: var(--rh-ok);
+}
+
+.marker[data-old="true"] {
+  fill: var(--rh-text-muted);
+}
+
+.line polyline {
+  stroke: var(--series-color);
+  stroke-width: 1.5;
+}
+
+.line circle {
+  fill: var(--series-color);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rh-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-inline-end: 0.3em;
+  background: var(--series-color);
+}
+
+[data-series="1"] { --series-color: var(--rh-series-1); }
+[data-series="2"] { --series-color: var(--rh-series-2); }
+[data-series="3"] { --series-color: var(--rh-series-3); }
+[data-series="4"] { --series-color: var(--rh-series-4); }
+
+.traceAxis {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--rh-space-2);
+}
+
+.laps {
+  width: 100%;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+.laps th {
+  text-align: start;
+}
