@@ -83,10 +83,10 @@ test('the menu model maps each entry kind', () => {
 test('normalized exports are the existing serializer output', () => {
   assert.deepEqual(documentFile('normalized-json', stored, serializers), {name: `${stored.name}.json`, content: serializers.exportJson(stored), type: 'application/json'});
   assert.deepEqual(documentFile('normalized-csv', stored, serializers), {name: `${stored.name}.csv`, content: serializers.exportCsv(stored.rows), type: 'text/csv'});
-  const document = {...stored, rows: []};
-  assert.deepEqual(selectedLapsFile('selected-laps-json', document, local.rows, serializers),
-    {name: `${stored.name}-selected-laps.json`, content: serializers.exportJson({...document, rows: local.rows}), type: 'application/json'});
-  assert.deepEqual(selectedLapsFile('selected-laps-csv', document, local.rows, serializers),
+  const json = selectedLapsFile('selected-laps-json', {...stored, rows: []}, local.rows, serializers);
+  const {id} = JSON.parse(json.content);
+  assert.deepEqual({freshId: typeof id === 'string' && id !== stored.id, ...json}, {freshId: true, name: `${stored.name}-selected-laps.json`, content: serializers.exportJson({...stored, id, rows: local.rows}), type: 'application/json'});
+  assert.deepEqual(selectedLapsFile('selected-laps-csv', {...stored, rows: []}, local.rows, serializers),
     {name: `${stored.name}-selected-laps.csv`, content: serializers.exportCsv(local.rows), type: 'text/csv'});
 });
 

@@ -69,7 +69,7 @@ export function documentFile(id: DocumentExportId, document: TelemetrySession, s
 
 export function selectedLapsFile(id: SelectedLapsExportId, document: TelemetrySession, rows: TelemetryRow[], serializers: Serializers): ExportFile {
   return id === "selected-laps-json"
-    ? { name: `${document.name}-selected-laps.json`, content: serializers.exportJson({ ...document, rows }), type: "application/json" }
+    ? { name: `${document.name}-selected-laps.json`, content: serializers.exportJson({ ...document, id: crypto.randomUUID(), rows }), type: "application/json" }
     : { name: `${document.name}-selected-laps.csv`, content: serializers.exportCsv(rows), type: "text/csv" };
 }
 
