@@ -85,6 +85,50 @@ test('empty and wrong-game datagrams are rejected', async () => {
   assert.throws(() => adapters.f1(bytes(telemetry).subarray(0, 30)));
 });
 
+test('new Sampled JSON recordings use only session packets received during that recording', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'racehub-fresh-capture-'));
+  const options = configuration([], {RACEHUB_PORT: '0', RACEHUB_F1_PORT: '0', RACEHUB_IRACING_PORT: '0',
+    RACEHUB_RFACTOR2_PORT: '0', RACEHUB_DATA_DIR: directory, RACEHUB_NATIVE_BINARY: 'none'});
+  const socket = dgram.createSocket('udp4');
+  let collector;
+  try {
+    collector = await startCollector(options);
+    const origin = `http://127.0.0.1:${collector.port}`;
+    const api = async (path, body) => {
+      const response = await fetch(origin + path, body === undefined ? {} :
+        {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const port = collector.status().ports.f1;
+    const send = record => new Promise((resolve, reject) => socket.send(bytes(record), port, '127.0.0.1',
+      error => error ? reject(error) : resolve()));
+    const {records, telemetry} = await capture(2024);
+    const session = records.find(record => record.parsed.m_header.m_packetId === 1);
+    const weather = session.parsed.m_weather;
+    for (const context of [[session], [], [session]]) {
+      const before = collector.status().receivers.f1.packets;
+      await send(session);
+      await eventually(() => collector.status().receivers.f1.packets > before);
+      assert.equal(collector.status().recording, false);
+      const started = await api('/api/recording/start', {simulator: 'f1', engine: 'javascript', scope: 'player'});
+      assert.equal(started.ports.f1, port);
+      assert.equal(started.receivers.f1.packets, before + 1);
+      for (const packet of [...context, telemetry]) await send(packet);
+      await eventually(() => collector.status().sampleCount > 0);
+      const {session: saved} = await api('/api/recording/stop', {});
+      const document = await api('/api/sessions/' + saved.id);
+      assert.equal(document.rows.length, 1);
+      assert.equal(document.rows[0].weather, context.length ? weather : undefined);
+      assert.equal(document.rows[0].speed, telemetry.parsed.m_carTelemetryData[telemetry.parsed.m_header.m_playerCarIndex].m_speed);
+    }
+  } finally {
+    socket.close();
+    await collector?.close();
+    await rm(directory, {recursive: true, force: true});
+  }
+});
+
 test('actual UDP packets survive a durable stop and a server restart', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'racehub-real-recording-'));
   const options = configuration([], {RACEHUB_PORT: '0', RACEHUB_F1_PORT: '0', RACEHUB_IRACING_PORT: '0', RACEHUB_RFACTOR2_PORT: '0', RACEHUB_DATA_DIR: directory});

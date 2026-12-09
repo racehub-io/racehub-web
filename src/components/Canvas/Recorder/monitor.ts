@@ -60,12 +60,14 @@ function collectDashboard(driver: MonitorDriver, row: Record<string, unknown> & 
     const sourceTime = finite(fieldTime) ? fieldTime : finite(groupTime) ? groupTime : undefined;
     const family = simulator === "f1" && sourceTime !== undefined ? source?.family ?? driver.family : driver.family;
     const old = values[channel];
-    if (simulator === "f1" && native && sourceTime === undefined && source?.family === 1 &&
-      family !== 1 && (channel !== "track_length" || old)) continue;
+    const carriedSessionValue = simulator === "f1" && native && sourceTime === undefined && source?.family === 1 && family !== 1;
+    if (carriedSessionValue && (channel !== "track_length" || old)) continue;
     const time = sourceTime ?? row.sessionTime;
-    if (old && time <= old.time) continue;
-    values[channel] = { value, receivedAt, time, family, clock: native || sourceTime !== undefined ? "source" : "row" };
-    const points = history[channel] ?? [];
+    const confirmedLength = simulator === "f1" && native && channel === "track_length" && driver.family === 1 && old?.clock === "row";
+    if (old && time <= old.time && !confirmedLength) continue;
+    const clock = !carriedSessionValue && (native || sourceTime !== undefined) ? "source" : "row";
+    values[channel] = { value, receivedAt, time, family: carriedSessionValue ? undefined : family, clock };
+    const points = confirmedLength ? [] : history[channel] ?? [];
     const latest = points.at(-1);
     if (!latest || time - latest.time >= 0.1 || receivedAt - latest.at > 3_000) {
       history[channel] = [...points.filter(point => receivedAt - point.at <= 60_000),

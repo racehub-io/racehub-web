@@ -130,6 +130,23 @@ test('the dashboard keeps measured weather and wheel values with their own times
   }]);
 });
 
+test('the native session packet replaces the clock on a carried track length', () => {
+  const track_length = session.parsed.m_trackLength;
+  const source = row(session, { track_length });
+  const carried = row(first(0), { track_length });
+  assert.ok(source.sessionTime < carried.sessionTime);
+  assert.equal(source.participantId, carried.participantId);
+  const provisional = mergeMonitor(emptyMonitor(), [carried], observedAt(session), 'f1', true);
+  assert.equal(provisional.drivers.get(source.participantId).dashboardValues.track_length.clock, 'row');
+  for (const packets of [[carried, source], [source, carried]]) {
+    const measured = mergeMonitor(emptyMonitor(), packets, observedAt(session), 'f1', true);
+    const driver = measured.drivers.get(source.participantId);
+    assert.deepEqual(driver.dashboardValues.track_length, { value: track_length, receivedAt: observedAt(session),
+      time: source.sessionTime, family: 1, clock: 'source' });
+    assert.deepEqual(driver.dashboardHistory.track_length, [{ at: observedAt(session), time: source.sessionTime, value: track_length }]);
+  }
+});
+
 test('carried dashboard measurements in sampled rows keep the original age', () => {
   const source = damage.parsed.m_carDamageData[damage.parsed.m_header.m_playerCarIndex];
   const sample = { ...telemetryRow(telemetry), damage_source_time: damage.parsed.m_header.m_sessionTime,

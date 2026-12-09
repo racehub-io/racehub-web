@@ -79,7 +79,6 @@ export async function startCollector(options = configuration()) {
 }
 
 async function startLockedCollector(options, release, lockState) {
-  const adapters = await createAdapters();
   const storage = await createStorage(options.directory, options.limits);
   const nativeStorage = await createNativeStorage(options.directory);
   const native = await nativeBinary(options.nativeBinary);
@@ -223,7 +222,7 @@ async function startLockedCollector(options, release, lockState) {
       receiver.packets++; receiver.lastPacketAt = new Date().toISOString();
       if (!recording || recording.stopping || recording.kind === 'native' || recording.metadata.simulator !== simulator) return;
       try {
-        const packet = adapters[simulator](buffer);
+        const packet = recording.decode(buffer);
         if (packet.rows.length) receiver.playerAvailable = Boolean(packet.playerParticipantId);
         accept(simulator, packet);
       } catch {
@@ -393,8 +392,9 @@ async function startLockedCollector(options, release, lockState) {
               throw failure;
             }
           } else {
-            recording = await storage.start(value.simulator, name, scope, sampleHz);
-            recording.kind = 'javascript'; recording.samples = new Map();
+            const decode = (await createAdapters())[value.simulator];
+            recording = Object.assign(await storage.start(value.simulator, name, scope, sampleHz), {kind: 'javascript', samples: new Map(), decode});
+            receivers[value.simulator].playerAvailable = undefined;
           }
           sendStatus(); return status();
         }));

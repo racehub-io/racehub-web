@@ -8,7 +8,7 @@ import { Button, Select } from "../../ui";
 import { dashboardChannels } from "./monitor";
 import type { DashboardChannel, Measurement, MonitorDriver } from "./monitor";
 import { staleAfterMs, traceGapMs } from "./monitorView";
-import type { DashboardWidget, WidgetSettings } from "./liveDashboardLayout";
+import type { DashboardWidget, WidgetEdit } from "./liveDashboardLayout";
 import type { LiveViewModel } from "./useLiveView";
 import styles from "./DashboardPanel.module.scss";
 
@@ -230,7 +230,7 @@ function selectChannel(channel: string | undefined): DashboardChannel | undefine
 }
 
 export function DashboardPanel({ widget, model, editing, onChange }: {
-  widget: DashboardWidget; model: LiveViewModel; editing: boolean; onChange: (patch: WidgetSettings) => void;
+  widget: DashboardWidget; model: LiveViewModel; editing: boolean; onChange: WidgetEdit;
 }) {
   const drivers = model.drivers.rows.flatMap(row => {
     const data = model.dashboardMonitor.drivers.get(row.id);
@@ -239,8 +239,12 @@ export function DashboardPanel({ widget, model, editing, onChange }: {
   const selected = drivers.find(driver => driver.id === model.drivers.selectedId) ?? drivers.find(driver => driver.data.player) ?? drivers[0];
   const matchDriver = (id: string) => drivers.find(driver => driver.id === id || String(driver.data.carIndex) === id);
   const driver = widget.driverId ? matchDriver(widget.driverId) : selected;
-  const plotted = widget.driverIds ? widget.driverIds.flatMap(id => matchDriver(id) ?? []) : driver ? [driver] : [];
-  const picked = new Set(plotted.map(item => item.id));
+  function picks(view: DashboardWidget): string[] {
+    const id = view.driverId || selected?.id;
+    return view.driverIds ?? (id ? [id] : []);
+  }
+  const plotted = picks(widget).flatMap(id => matchDriver(id) ?? []);
+  const checkedDriver = (id: string, view: DashboardWidget) => picks(view).some(pick => matchDriver(pick)?.id === id);
   const channel = selectChannel(widget.channel);
   const showDriver = widget.kind !== "recorder" && widget.kind !== "circular-map";
   const showChannel = widget.kind === "value" || widget.kind === "line-chart";
@@ -259,11 +263,15 @@ export function DashboardPanel({ widget, model, editing, onChange }: {
         <summary>Drivers</summary>
         <fieldset aria-label="Chart drivers" className={styles.driverChoices}>
           {drivers.map(item => <label key={item.id}>
-            <input type="checkbox" checked={picked.has(item.id)} onChange={event => {
+            <input type="checkbox" checked={checkedDriver(item.id, widget)} onChange={event => {
               const checked = event.target.checked;
-              const driverIds = drivers.filter(candidate => candidate.id === item.id ? checked : picked.has(candidate.id))
-                .map(candidate => candidate.id);
-              onChange({ driverIds });
+              onChange(current => ({
+                driverIds: [
+                  ...drivers.filter(candidate => candidate.id === item.id ? checked : checkedDriver(candidate.id, current))
+                    .map(candidate => candidate.id),
+                  ...picks(current).filter(id => !matchDriver(id)),
+                ],
+              }));
             }} />
             {item.label}
           </label>)}

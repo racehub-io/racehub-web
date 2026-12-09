@@ -45,3 +45,29 @@ test("moving a desktop widget keeps the saved order used by the stacked dashboar
   assert.deepEqual(reopened.map(({ x, y, w, h }) => ({ x, y, w, h })),
     moved.map(({ x, y, w, h }) => ({ x, y, w, h })));
 });
+
+test("a view keeps recorder driver IDs with spaces and the supported maximum length", () => {
+  const prefix = "rfactor2:Test Circuit ";
+  const suffix = ":0:19";
+  const fullId = prefix + "a".repeat(240 - prefix.length - suffix.length) + suffix;
+  const [value, chart] = defaultDashboard();
+  value.driverId = fullId;
+  chart.driverIds = [0, fullId, fullId + "a", "bad\rID", "bad\ud800ID"];
+  const reopened = parseDashboardView(serializeDashboardView([value, chart]));
+  assert.equal(reopened[0].driverId, fullId);
+  assert.deepEqual(reopened[1].driverIds, ["0", fullId]);
+});
+
+test("a full Fangio view near 128 KiB can be read after saving recovered placements", () => {
+  const canvas = Array.from({ length: 32 }, (_, index) => `line-chart_${index}`);
+  const slots = Array.from({ length: 256 }, (_, index) => `f1:144000001:${String(index).padStart(3, "0")}`);
+  const propertySelectors = Object.fromEntries(canvas.map(widget =>
+    [widget, { selectedParameter: "speed", selectedParticipantId: slots.slice() }]));
+  const document = { canvas, layouts: { lg: [] }, propertySelectors };
+  let index = 0;
+  while (JSON.stringify(document).length > 131060) propertySelectors[canvas[index++ % canvas.length]].selectedParticipantId.pop();
+  const view = parseDashboardView(JSON.stringify(document));
+  const saved = serializeDashboardView(view);
+  assert.ok(saved.length > 128 * 1024);
+  assert.deepEqual(parseDashboardView(saved), view);
+});

@@ -12,6 +12,7 @@ export const widgetLabels = {
 
 export type WidgetKind = keyof typeof widgetLabels;
 export interface WidgetSettings { channel?: string; driverId?: string; driverIds?: string[]; axis?: "time" | "distance" }
+export type WidgetEdit = (edit: WidgetSettings | ((widget: DashboardWidget) => WidgetSettings)) => void;
 export interface WidgetRect { x: number; y: number; w: number; h: number }
 export interface DashboardWidget extends WidgetRect, WidgetSettings {
   id: string;
@@ -34,9 +35,10 @@ const defaultWidgets: DashboardWidget[] = [
 export const dashboardColumns = 24;
 export const dashboardRowSize = 48;
 export const maxWidgets = 32;
-export const maxViewBytes = 128 * 1024;
+// Keep enough space for every supported driver ID, including JSON escapes.
+export const maxViewBytes = 8 * 1024 * 1024;
 const maxRows = 320;
-const layoutKey = "racehub:live-dashboard";
+export const dashboardViewKey = "racehub:live-dashboard";
 const legacyLayoutKey = "racehub.layout";
 const breakpoints = { lg: 24, md: 20, sm: 16, xs: 12, xxs: 8 } as const;
 
@@ -50,7 +52,7 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 function slotId(value: unknown): string | undefined {
   if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return String(value);
-  return typeof value === "string" && value.length > 0 && value.length <= 160 && !/\s/.test(value) ? value : undefined;
+  return typeof value === "string" && value.trim() && value.length <= 240 && !/[\p{Cc}\p{Cs}]/u.test(value) ? value : undefined;
 }
 
 function readSettings(value: unknown, kind: WidgetKind): WidgetSettings {
@@ -154,9 +156,13 @@ export function serializeDashboardView(widgets: readonly DashboardWidget[]): str
   });
 }
 
-export function readDashboardView(): DashboardWidget[] {
+export function savedDashboardText(): string | null | undefined {
+  try { return globalThis.localStorage.getItem(dashboardViewKey); }
+  catch { return undefined; }
+}
+
+export function readDashboardView(saved = savedDashboardText()): DashboardWidget[] {
   try {
-    const saved = globalThis.localStorage?.getItem(layoutKey);
     const restored = saved ? parseDashboardView(saved) : undefined;
     if (restored) return restored;
     const legacy = globalThis.localStorage?.getItem(legacyLayoutKey);
@@ -164,20 +170,18 @@ export function readDashboardView(): DashboardWidget[] {
   } catch { return defaultDashboard(); }
 }
 
-export function storeDashboardView(widgets: readonly DashboardWidget[]): boolean {
+export function storeDashboardView(widgets: readonly DashboardWidget[]): string | undefined {
+  const text = serializeDashboardView(widgets);
   try {
-    globalThis.localStorage.setItem(layoutKey, serializeDashboardView(widgets));
-    return true;
-  } catch { return false; }
+    globalThis.localStorage.setItem(dashboardViewKey, text);
+    return savedDashboardText() === text ? text : undefined;
+  } catch { return undefined; }
 }
 
 export function addDashboardWidget(widgets: DashboardWidget[], kind: WidgetKind): DashboardWidget[] {
   if (widgets.length >= maxWidgets) return widgets;
-  const prefix = prefixes[kind];
-  const ids = new Set(widgets.map(widget => widget.id));
-  let suffix = 0;
-  while (ids.has(`${prefix}_${suffix}`)) suffix++;
-  const id = `${prefix}_${suffix}`;
+  const suffix = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const id = `${prefixes[kind]}_${suffix}`;
   const { w, h } = widgetSize(kind);
   const candidate: DashboardWidget = { id, kind, x: 0, y: 0, w, h, axis: kind === "line-chart" ? "time" : undefined };
   for (let x = 0; x <= dashboardColumns - w; x += w) {

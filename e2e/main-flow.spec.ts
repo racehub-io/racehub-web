@@ -43,6 +43,13 @@ async function record(page: Page, origin: string, year: 2024 | 2025, scope: stri
   await expect(page.getByRole("button", { name: "Show in Sessions" })).toBeVisible();
 }
 
+test.afterEach(async ({ request }, result) => {
+  if (result.status === result.expectedStatus) return;
+  const origin = `http://127.0.0.1:${env.RACEHUB_E2E_PORT}`;
+  const status = await request.get(origin + "/api/status");
+  if (status.ok() && (await status.json()).recording) await request.post(origin + "/api/recording/stop");
+});
+
 test("record F1 fixtures and draw a saved lap in Analyse", async ({ page }) => {
   const origin = `http://127.0.0.1:${env.RACEHUB_E2E_PORT}`;
   await page.goto(origin);
@@ -53,6 +60,9 @@ test("record F1 fixtures and draw a saved lap in Analyse", async ({ page }) => {
     await record(page, origin, 2024, "Your car only", 1);
   });
   await test.step("Record F1 25 through Live", async () => {
+    const other = await page.context().newPage();
+    await other.goto(origin + "/live");
+    await expect(other.getByRole("button", { name: "Start recording", exact: true })).toBeEnabled();
     const stop = await startReplay(page, origin, 2025, "All drivers", 7, "recorded");
     const dashboard = page.getByRole("region", { name: "Live dashboard", exact: true });
     const chart = dashboard.getByRole("article", { name: "Line chart", exact: true });
@@ -61,7 +71,37 @@ test("record F1 fixtures and draw a saved lap in Analyse", async ({ page }) => {
     await chart.getByText("Drivers", { exact: true }).click();
     const selected = chart.getByRole("group", { name: "Chart drivers" }).getByRole("checkbox");
     await expect(selected).toHaveCount(7);
-    for (const [index, checkbox] of (await selected.all()).entries()) await checkbox.setChecked(index < 5);
+    for (const [index, checkbox] of (await selected.all()).entries()) {
+      const checked = index < 5;
+      if (await checkbox.isChecked() !== checked) await checkbox.click();
+      await expect(checkbox).toBeChecked({ checked });
+    }
+
+    await test.step("Keep both driver edits from two tabs", async () => {
+      await other.getByRole("button", { name: "Edit dashboard", exact: true }).click();
+      const otherChart = other.getByRole("article", { name: "Line chart", exact: true });
+      await otherChart.getByText("Drivers", { exact: true }).click();
+      const otherSelected = otherChart.getByRole("group", { name: "Chart drivers" }).getByRole("checkbox");
+      await expect(otherSelected.nth(4)).toBeChecked();
+      const unlock = await page.evaluateHandle(() => new Promise<() => void>(ready => {
+        void navigator.locks.request("racehub:live-dashboard", () => new Promise<void>(release => ready(release)));
+      }));
+      try {
+        await selected.nth(5).click();
+        await otherSelected.nth(6).click();
+        await expect.poll(() => page.evaluate(async () =>
+          (await navigator.locks.query()).pending?.filter(lock => lock.name === "racehub:live-dashboard").length)).toBe(2);
+      } finally {
+        await unlock.evaluate(release => release());
+      }
+      await expect(selected.nth(6)).toBeChecked();
+      await expect(otherSelected.nth(5)).toBeChecked();
+      await selected.nth(5).click();
+      await expect(selected.nth(5)).not.toBeChecked();
+      await selected.nth(6).click();
+      await expect(selected.nth(6)).not.toBeChecked();
+      await other.close();
+    });
     const series = chart.getByRole("img", { name: "Race position over the last 60 seconds" }).locator("g[data-series]");
     await expect(series).toHaveCount(5);
     const dash = series.nth(4).locator("polyline").first();
