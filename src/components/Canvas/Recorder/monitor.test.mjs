@@ -13,16 +13,17 @@ const session = first(1);
 const observedAt = record => Date.parse(record.time);
 
 // These rows use only fields from the licensed recording.
-function row(record, values = {}) {
+function row(record, values = {}, index = record.parsed.m_header.m_playerCarIndex) {
   const header = record.parsed.m_header;
-  return { participantId: `f1:${uid(record)}:${header.m_playerCarIndex}`, sessionId: uid(record),
-    carIndex: header.m_playerCarIndex, playerCarIndex: header.m_playerCarIndex,
+  return { participantId: `f1:${uid(record)}:${index}`, sessionId: uid(record),
+    carIndex: index, playerCarIndex: header.m_playerCarIndex,
     packetId: header.m_packetId, frameId: header.m_frameIdentifier, sessionTime: header.m_sessionTime, ...values };
 }
-function lapRow(record) {
-  const source = record.parsed.m_lapData[record.parsed.m_header.m_playerCarIndex];
+function lapRow(record, index = record.parsed.m_header.m_playerCarIndex) {
+  const source = record.parsed.m_lapData[index];
   return row(record, { lap_number: source.m_currentLapNum, lap_distance: source.m_lapDistance,
-    car_position: source.m_carPosition, lap_source_time: record.parsed.m_header.m_sessionTime });
+    last_lap_time: source.m_lastLapTimeInMS, car_position: source.m_carPosition,
+    lap_source_time: record.parsed.m_header.m_sessionTime }, index);
 }
 function telemetryRow(record) {
   const source = record.parsed.m_carTelemetryData[record.parsed.m_header.m_playerCarIndex];
@@ -53,13 +54,14 @@ test('actual F1 families retain separate driving and lap channels', () => {
 test('repeated source time and carried lap fields do not refresh channel age', () => {
   const context = lapRow(lap);
   const before = mergeMonitor(emptyMonitor(), [context], observedAt(lap), 'f1', true);
-  const carried = row(damage, { lap_number: context.lap_number, lap_distance: context.lap_distance,
+  const carried = row(damage, { lap_number: context.lap_number, lap_distance: context.lap_distance, car_position: context.car_position,
     lap_source_time: context.lap_source_time });
   assert.ok(carried.sessionTime > context.sessionTime);
   const after = mergeMonitor(before, [carried, context], observedAt(damage), 'f1', true);
   const driver = after.drivers.get(context.participantId);
   assert.deepEqual(driver.values.lap_number, before.drivers.get(context.participantId).values.lap_number);
   assert.deepEqual(driver.values.lap_distance, before.drivers.get(context.participantId).values.lap_distance);
+  assert.deepEqual(driver.values.car_position, before.drivers.get(context.participantId).values.car_position);
   assert.equal(driver.receivedAt, observedAt(damage));
 });
 
@@ -140,6 +142,23 @@ test('carried dashboard measurements in sampled rows keep the original age', () 
   assert.equal(driver.dashboardValues.rear_wing_damage.receivedAt, observedAt(telemetry));
   assert.equal(driver.dashboardHistory.rear_wing_damage.length, 1);
   assert.equal(driver.laps, undefined);
+});
+
+test('a recorded lap transition keeps the official finish and omits unreported laps', () => {
+  const [before, after] = records.filter(record => record.parsed.m_header.m_packetId === 2 && uid(record) !== uid(lap))
+    .sort((left, right) => left.parsed.m_header.m_sessionTime - right.parsed.m_header.m_sessionTime);
+  const starts = [lapRow(before, 0), lapRow(before, 4), lapRow(before, 19)];
+  const finishes = [lapRow(after, 0), lapRow(after, 4), lapRow(after, 19)];
+  const initial = mergeMonitor(emptyMonitor(), starts, observedAt(before), 'f1', true);
+  const observed = mergeMonitor(initial, finishes, observedAt(after), 'f1', true);
+  const same = mergeMonitor(observed, [...starts, ...finishes], observedAt(after), 'f1', true);
+  assert.deepEqual(same.drivers.get(starts[0].participantId).laps, [{ number: 2, timeMs: 70836 }]);
+  assert.deepEqual(same.drivers.get(starts[1].participantId).laps, [{ number: 3, timeMs: 70143 }]);
+  assert.deepEqual(same.drivers.get(starts[2].participantId).laps, [{ number: 2, timeMs: 87861 }]);
+  assert.equal(initial.drivers.get(starts[0].participantId).laps, undefined);
+  const next = mergeMonitor(same, [telemetryRow(telemetry)], observedAt(telemetry), 'f1', true);
+  assert.equal(next.drivers.has(starts[0].participantId), false);
+  assert.equal(next.drivers.get(telemetryRow(telemetry).participantId).laps, undefined);
 });
 
 test('nearby status snapshots do not shorten the packet-rate window', () => {

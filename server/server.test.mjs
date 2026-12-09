@@ -38,6 +38,11 @@ test('the recorded F1 24 and F1 25 packets produce the recorded driver channels'
     for (const record of records) packet = adapters.f1(bytes(record));
     const player = telemetry.parsed.m_header.m_playerCarIndex;
     const participants = records.find(record => record.parsed.m_header.m_packetId === 4).parsed;
+    const session = records.find(record => record.parsed.m_header.m_packetId === 1).parsed;
+    const lap = records.find(record => record.parsed.m_header.m_packetId === 2).parsed;
+    const motion = records.find(record => record.parsed.m_header.m_packetId === 0).parsed;
+    const status = records.find(record => record.parsed.m_header.m_packetId === 7).parsed;
+    const damage = records.findLast(record => record.parsed.m_header.m_packetId === 10).parsed;
     assert.equal(packet.rows.length, participants.m_numActiveCars);
     let measured = 0;
     for (const row of packet.rows) {
@@ -46,11 +51,23 @@ test('the recorded F1 24 and F1 25 packets produce the recorded driver channels'
       if (visible) {
         assert.equal(row.speed, telemetry.parsed.m_carTelemetryData[index].m_speed);
         assert.equal(row.engine_rpm, telemetry.parsed.m_carTelemetryData[index].m_engineRPM);
+        assert.equal(row.engine_temperature, telemetry.parsed.m_carTelemetryData[index].m_engineTemperature);
+        assert.equal(row.tyre_surface_temperature_FL, telemetry.parsed.m_carTelemetryData[index].m_tyresSurfaceTemperature[2]);
+        assert.equal(row.tyre_age, status.m_carStatusData[index].m_tyresAgeLaps);
+        assert.equal(row.front_left_wing_damage, damage.m_carDamageData[index].m_frontLeftWingDamage);
+        assert.equal(row.status_source_time, status.m_header.m_sessionTime);
+        assert.equal(row.damage_source_time, damage.m_header.m_sessionTime);
         measured++;
       } else {
         assert.equal(Object.hasOwn(row, 'speed'), false);
         assert.equal(Object.hasOwn(row, 'engine_rpm'), false);
+        assert.equal(Object.hasOwn(row, 'front_left_wing_damage'), false);
+        assert.equal(Object.hasOwn(row, 'tyre_surface_temperature_FL'), false);
       }
+      assert.equal(row.weather, session.m_weather);
+      assert.equal(row.session_source_time, session.m_header.m_sessionTime);
+      assert.equal(row.lap_source_time, lap.m_header.m_sessionTime);
+      assert.equal(row.world_source_time, motion.m_header.m_sessionTime);
       assert.equal(row.sessionTime, telemetry.parsed.m_header.m_sessionTime);
       assert.equal(row.simulator, 'f1');
       assert.ok(row.participantId);

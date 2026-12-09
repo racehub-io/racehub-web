@@ -1,3 +1,4 @@
+import { createSocket } from "node:dgram";
 import { readFile } from "node:fs/promises";
 import { env } from "node:process";
 import { expect, test, type Page } from "@playwright/test";
@@ -9,7 +10,9 @@ async function startReplay(page: Page, origin: string, year: 2024 | 2025, scope:
   await page.getByRole("combobox", { name: "Engine" }).selectOption("javascript");
   await page.getByRole("radio", { name: scope }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(`F1 ${year} replay`);
-  await page.getByRole("button", { name: "Start recording", exact: true }).click();
+  const start = page.getByRole("button", { name: "Start recording", exact: true });
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await start.tap();
+  else await start.click();
   const stop = page.getByRole("button", { name: "Stop and save", exact: true });
   await expect(stop).toBeEnabled();
 
@@ -23,6 +26,15 @@ async function startReplay(page: Page, origin: string, year: 2024 | 2025, scope:
   }).toBeGreaterThanOrEqual(inputMode === "recorded" ? 1 : 6);
   await expect(page.getByRole("heading", { name: `Drivers (${drivers})`, exact: true })).toBeVisible();
   return stop;
+}
+
+async function loadDashboardView(page: Page, name: string, buffer: Buffer) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByRole("region", { name: "Live dashboard", exact: true })
+      .getByRole("button", { name: "Load view", exact: true }).click(),
+  ]);
+  await chooser.setFiles({ name, mimeType: "application/json", buffer });
 }
 
 async function record(page: Page, origin: string, year: 2024 | 2025, scope: string, drivers: number) {
@@ -41,7 +53,22 @@ test("record F1 fixtures and draw a saved lap in Analyse", async ({ page }) => {
     await record(page, origin, 2024, "Your car only", 1);
   });
   await test.step("Record F1 25 through Live", async () => {
-    await record(page, origin, 2025, "All drivers", 7);
+    const stop = await startReplay(page, origin, 2025, "All drivers", 7, "recorded");
+    const dashboard = page.getByRole("region", { name: "Live dashboard", exact: true });
+    const chart = dashboard.getByRole("article", { name: "Line chart", exact: true });
+    await dashboard.getByRole("button", { name: "Edit dashboard", exact: true }).click();
+    await chart.getByRole("combobox", { name: "Channel", exact: true }).selectOption("car_position");
+    await chart.getByText("Drivers", { exact: true }).click();
+    const selected = chart.getByRole("group", { name: "Chart drivers" }).getByRole("checkbox");
+    await expect(selected).toHaveCount(7);
+    for (const [index, checkbox] of (await selected.all()).entries()) await checkbox.setChecked(index < 5);
+    const series = chart.getByRole("img", { name: "Race position over the last 60 seconds" }).locator("g[data-series]");
+    await expect(series).toHaveCount(5);
+    const dash = series.nth(4).locator("polyline").first();
+    await expect(dash).toHaveAttribute("stroke-dasharray", "8 4");
+    await expect(chart.getByRole("listitem").nth(4).locator("svg line")).toHaveAttribute("stroke-dasharray", "8 4");
+    await stop.click();
+    await expect(page.getByRole("button", { name: "Show in Sessions" })).toBeVisible();
   });
 
   await page.getByRole("link", { name: "Sessions", exact: true }).click();
@@ -95,6 +122,7 @@ test("arrange the live dashboard and read actual F1 telemetry", async ({ page })
   }
   await widget("Damage").getByRole("button", { name: "Remove Damage", exact: true }).click();
   await expect(widget("Damage")).toHaveCount(0);
+  await expect(type).toBeFocused();
   await type.selectOption({ label: "Damage" });
   await add.click();
 
@@ -109,23 +137,40 @@ test("arrange the live dashboard and read actual F1 telemetry", async ({ page })
   await page.reload();
   await expect(widget("Weather")).toBeVisible();
   await expect(value).toHaveAttribute("style", layout ?? "");
-  await dashboard.getByRole("button", { name: "Reset view", exact: true }).click();
+  await loadDashboardView(page, "broken.rhview", Buffer.from("{"));
+  await expect(dashboard.getByRole("alert")).toContainText("Could not load this dashboard view");
+  await expect(widget("Weather")).toBeVisible();
+  await expect(value).toHaveAttribute("style", layout ?? "");
+
+  const reset = dashboard.getByRole("button", { name: "Reset view", exact: true });
+  await reset.press("Enter");
+  const cancel = dashboard.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.press("Escape");
+  await expect(reset).toBeFocused();
+  await expect(widget("Weather")).toBeVisible();
+  await expect(value).toHaveAttribute("style", layout ?? "");
+  await reset.click();
   await dashboard.getByRole("button", { name: "Reset dashboard", exact: true }).click();
   await expect(widget("Weather")).toHaveCount(0);
 
-  const [fileChooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    dashboard.getByRole("button", { name: "Load view", exact: true }).click(),
-  ]);
-  await fileChooser.setFiles({ name, mimeType: "application/json", buffer });
+  await loadDashboardView(page, name, buffer);
   await expect(widget("Weather")).toBeVisible();
   await expect(value).toHaveAttribute("style", layout ?? "");
   await expect(widget("Weather").getByText("Not received", { exact: true }).first()).toBeVisible();
 
   await startReplay(page, origin, 2024, "Your car only", 1, "recorded");
   await expect(value.getByText("0.0 km/h", { exact: true })).toBeVisible();
-  const speed = line.getByRole("img", { name: "Speed over the last 60 seconds" }).locator("circle").first();
+  const freeze = page.getByRole("button", { name: "Freeze display", exact: true });
+  await freeze.click();
+  await expect(freeze).toHaveAttribute("aria-pressed", "true");
+  await expect(value.getByText("0.0 km/h", { exact: true })).toBeVisible();
+  const plot = line.getByRole("img", { name: "Speed over the last 60 seconds" });
+  const speed = plot.locator("circle").first();
   await expect(speed).toBeVisible();
+  await expect.poll(() => plot.evaluate((chart: SVGSVGElement) =>
+    Math.abs(chart.getBoundingClientRect().width - chart.viewBox.baseVal.width))).toBeLessThanOrEqual(1);
+  await expect(plot.locator("text").first()).toContainText("km/h");
   await expect(widget("Circular map").getByRole("img", { name: "Track positions by lap distance" }).locator("circle[data-player=true]")).toBeVisible();
   await expect(widget("Tyre temperatures").getByText(/^23(?:\.0+)? °C$/).first()).toBeVisible();
   await expect(widget("Weather").getByText("Storm", { exact: true })).toBeVisible();
@@ -144,6 +189,124 @@ test("arrange the live dashboard and read actual F1 telemetry", async ({ page })
   await channel.selectOption("speed");
   await expect(speed).toBeVisible();
 
-  await widget("Recorder").getByRole("button", { name: "Stop and save from dashboard", exact: true }).click();
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await expect(freeze).toHaveAttribute("aria-pressed", "false");
+  await expect(value.getByText("(old)", { exact: true })).toBeVisible();
+  await expect(value.getByText("0.0 km/h", { exact: true })).toBeVisible();
+
+  const stop = widget("Recorder").getByRole("button", { name: "Stop and save from dashboard", exact: true });
+  await page.context().setOffline(true);
+  try {
+    await expect(page.locator("[data-live-state]")).toHaveAttribute("data-live-state", "disconnected-recording", { timeout: 10000 });
+    await expect(stop).toBeDisabled();
+    await expect(value.getByText("0.0 km/h", { exact: true })).toBeVisible();
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await expect(stop).toBeEnabled({ timeout: 15000 });
+  await stop.click();
   await expect(page.getByRole("button", { name: "Show in Sessions" })).toBeVisible();
+});
+
+test.describe("Live on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  test("edit and record by touch", async ({ page }) => {
+    const origin = `http://127.0.0.1:${env.RACEHUB_E2E_PORT}`;
+    await page.goto(origin);
+    await page.getByRole("link", { name: "Live", exact: true }).tap();
+    const dashboard = page.getByRole("region", { name: "Live dashboard", exact: true });
+    const value = dashboard.getByRole("article", { name: "Value display", exact: true });
+    const chart = dashboard.getByRole("article", { name: "Line chart", exact: true });
+    await expect(value).toBeVisible();
+    await expect.poll(async () => {
+      const first = await value.boundingBox();
+      const second = await chart.boundingBox();
+      return first && second && first.y < second.y;
+    }).toBe(true);
+    const edit = dashboard.getByRole("button", { name: "Edit dashboard", exact: true });
+    await edit.tap();
+    await value.getByRole("button", { name: "Move Value display later", exact: true }).tap();
+    await expect.poll(async () => {
+      const first = await value.boundingBox();
+      const second = await chart.boundingBox();
+      return first && second && first.y > second.y;
+    }).toBe(true);
+    await edit.tap();
+
+    await page.getByRole("button", { name: /^1 Source/ }).tap();
+    const stop = await startReplay(page, origin, 2024, "Your car only", 1, "recorded");
+    await expect(value.getByText("0.0 km/h", { exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await stop.tap();
+    await expect(page.getByRole("button", { name: "Show in Sessions" })).toBeVisible();
+    await page.getByRole("button", { name: "Open in Analyse", exact: true }).tap();
+    await expect(page).toHaveURL(/\/analyse\/[a-f0-9-]+$/);
+    await expect(page.getByRole("heading", { name: "Brazil", level: 1 })).toBeVisible();
+  });
+});
+
+test("show a completed lap from original F1 packets in the native dashboard", async ({ page }) => {
+  test.skip(!env.RACEHUB_NATIVE_BINARY, "Set RACEHUB_NATIVE_BINARY to check the native engine.");
+  const origin = `http://127.0.0.1:${env.RACEHUB_E2E_PORT}`;
+  const input = await readFile(new URL("../tests/recordings/2024.json", import.meta.url), "utf8");
+  const grouped = new Map<bigint, { packet: Buffer; time: number }[]>();
+  for (const line of input.trim().split("\n")) {
+    const row = JSON.parse(line);
+    if (row.parsed.m_header.m_packetId !== 2) continue;
+    const packet = Buffer.from(row.message.data);
+    const key = packet.readBigUInt64LE(7);
+    const group = grouped.get(key) ?? [];
+    group.push({ packet, time: row.parsed.m_header.m_sessionTime });
+    grouped.set(key, group);
+  }
+  const frames = [...grouped.values()].filter(group => group.length === 2);
+  expect(frames).toHaveLength(1);
+  const [first, second] = frames[0].sort((left, right) => left.time - right.time);
+
+  await page.goto(origin + "/live");
+  await page.getByRole("combobox", { name: "Engine" }).selectOption("native");
+  await page.getByRole("radio", { name: "All drivers" }).click();
+  const dashboard = page.getByRole("region", { name: "Live dashboard", exact: true });
+  const value = dashboard.getByRole("article", { name: "Value display" });
+  const lap = dashboard.getByRole("article", { name: "Lap chart" });
+  const edit = dashboard.getByRole("button", { name: "Edit dashboard", exact: true });
+  await edit.click();
+  await value.getByRole("combobox", { name: "Channel" }).selectOption("lap_number");
+  await dashboard.getByRole("combobox", { name: "Widget type" }).selectOption("lap-chart");
+  await dashboard.getByRole("button", { name: "Add widget", exact: true }).click();
+  await expect(lap.getByText("Waiting for a recorded lap time.")).toBeVisible();
+
+  const start = page.getByRole("button", { name: "Start recording", exact: true });
+  const stop = page.getByRole("button", { name: "Stop and save", exact: true });
+  await start.click();
+  await expect(stop).toBeEnabled();
+  const response = await page.request.get(origin + "/api/status");
+  await expect(response).toBeOK();
+  const { ports } = await response.json();
+  const socket = createSocket("udp4");
+  const send = (packet: Buffer) => new Promise<void>((resolve, reject) => {
+    socket.send(packet, ports.f1, "127.0.0.1", error => error ? reject(error) : resolve());
+  });
+  try {
+    await send(first.packet);
+    const drivers = value.getByRole("combobox", { name: "Driver" });
+    await drivers.selectOption({ label: "Car slot 19" });
+    await expect(drivers.getByRole("option", { name: "Car slot 0", exact: true })).toHaveCount(0);
+    await lap.getByRole("combobox", { name: "Driver" }).selectOption({ label: "Car slot 19" });
+    await expect(value.getByText("1", { exact: true })).toBeVisible();
+    await send(second.packet);
+    await expect(value.getByText("3", { exact: true })).toBeVisible();
+    await expect(lap.getByRole("row", { name: "2 1:27.861 Best" })).toBeVisible();
+    await expect(lap.getByRole("row")).toHaveCount(2);
+    await stop.click();
+    await expect(page.getByRole("button", { name: "Show in Sessions" })).toBeVisible();
+    await start.click();
+    await expect(stop).toBeEnabled();
+    await expect(lap.getByText("Waiting for a recorded lap time.")).toBeVisible();
+    await stop.click();
+    await expect(start).toBeEnabled();
+  } finally {
+    socket.close();
+  }
 });

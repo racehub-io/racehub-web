@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useRef } from "react";
 import { channelDetails, formatChannelValue } from "../../../analysis/channelInfo";
 import { linearScale } from "../../../analysis/chartGeometry";
 import { lapTimeText } from "../../../analysis/lapStates";
+import { useElementSize } from "../../../analysis/useElementSize";
+import { seriesDash, seriesPalette } from "../../../styles/series";
 import { Button, Select } from "../../ui";
 import { dashboardChannels } from "./monitor";
 import type { DashboardChannel, Measurement, MonitorDriver } from "./monitor";
@@ -111,9 +113,15 @@ function axisPoints(driver: MonitorDriver, channel: DashboardChannel, start: num
   });
 }
 
+function chartDash(index: number): string {
+  return seriesDash[Math.floor(index / seriesPalette.length) % seriesDash.length];
+}
+
 function LineChart({ drivers, channel, model, distance }: {
   drivers: readonly Driver[]; channel: DashboardChannel; model: LiveViewModel; distance: boolean;
 }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const width = Math.max(useElementSize(frame).width || 320, 160);
   const end = model.dashboardNow;
   const start = end - 60_000;
   const info = channelDetails(channel.toLowerCase(), model.dashboardSimulator);
@@ -122,35 +130,46 @@ function LineChart({ drivers, channel, model, distance }: {
     points: axisPoints(driver.data, channel, start, end, distance),
   })).filter(line => line.points.length);
   const values = series.flatMap(line => line.points.map(point => point.value));
-  if (!values.length) return <p className={styles.muted}>{distance
-    ? "Waiting for measurements with lap distance." : `Waiting for ${info.label.toLowerCase()}.`}</p>;
+  if (!values.length) return <div ref={frame} className={styles.chartFrame}><p className={styles.muted}>{distance
+    ? "Waiting for measurements with lap distance." : `Waiting for ${info.label.toLowerCase()}.`}</p></div>;
   const min = Math.min(...values);
   const max = Math.max(...values);
   const pad = max === min ? Math.max(1, Math.abs(max) / 20) : 0;
   const positions = distance ? series.flatMap(line => line.points.map(point => point.x)) : [start, end];
   const left = Math.min(...positions);
   const right = Math.max(...positions);
-  const x = linearScale(left === right ? [left - 1, right + 1] : [left, right], 8, 312);
-  const y = linearScale([min - pad, max + pad], 100, 8);
-  return <>
-    <svg className={styles.chart} viewBox="0 0 320 108" role="img"
+  const ticks = [min - pad, max + pad].map(value => ({ value, label: formatChannelValue(value, info) }));
+  const plotLeft = Math.min(Math.floor(width / 2), Math.max(...ticks.map(tick => tick.label.length)) * 7 + 8);
+  const plotRight = width - 8;
+  const x = linearScale(left === right ? [left - 1, right + 1] : [left, right], plotLeft, plotRight);
+  const y = linearScale([min - pad, max + pad], 96, 10);
+  return <div ref={frame} className={styles.chartFrame}>
+    <svg className={styles.chart} viewBox={`0 0 ${width} 104`} role="img"
       aria-label={info.label + (distance ? " by lap distance" : " over the last 60 seconds")}>
-      <line x1="8" x2="312" y1="100" y2="100" className={styles.axis} />
-      {series.map(({ driver, points }, index) => <g key={driver.id} data-series={1 + index % 4} className={styles.line}>
+      {ticks.map(tick => <g key={tick.value}>
+        <line x1={plotLeft} x2={plotRight} y1={y(tick.value)} y2={y(tick.value)} className={styles.axis} />
+        <text x={plotLeft - 4} y={y(tick.value)} textAnchor="end" dominantBaseline="middle" className={styles.tick}>{tick.label}</text>
+      </g>)}
+      {series.map(({ driver, points }, index) => <g key={driver.id} data-series={1 + index % seriesPalette.length} className={styles.line}>
+        <title>{driver.label}</title>
         {traceSegments(points).map((segment, segmentIndex) => <polyline key={segmentIndex}
+          strokeDasharray={chartDash(index)}
           points={segment.map(point => `${x(point.x)},${y(point.value)}`).join(" ")} fill="none" />)}
         {points.map((point, pointIndex) => <circle key={pointIndex} cx={x(point.x)} cy={y(point.value)} r="2" />)}
       </g>)}
     </svg>
-    <div className={styles.traceAxis}>{distance
+    <div className={styles.traceAxis} style={{ paddingInlineStart: plotLeft, paddingInlineEnd: width - plotRight }}>{distance
       ? <><span>{Math.round(left)} m</span><span>{Math.round(right)} m</span></>
       : <><span>60 s ago</span><span>Now</span></>}</div>
     <ul className={styles.legend}>
-      {series.map(({ driver, points }, index) => <li key={driver.id} data-series={1 + index % 4}>
-        <span className={styles.swatch} aria-hidden="true" />{driver.label}: {measurementText(points[points.length - 1].value, channel, model.dashboardSimulator)}
+      {series.map(({ driver, points }, index) => <li key={driver.id} data-series={1 + index % seriesPalette.length}>
+        <svg className={styles.swatch} viewBox="0 0 24 8" aria-hidden="true">
+          <line x1="0" x2="24" y1="4" y2="4" strokeDasharray={chartDash(index)} />
+        </svg>
+        {driver.label}: {measurementText(points[points.length - 1].value, channel, model.dashboardSimulator)}
       </li>)}
     </ul>
-  </>;
+  </div>;
 }
 
 function LapChart({ driver }: { driver?: MonitorDriver }) {
@@ -220,7 +239,8 @@ export function DashboardPanel({ widget, model, editing, onChange }: {
   const selected = drivers.find(driver => driver.id === model.drivers.selectedId) ?? drivers.find(driver => driver.data.player) ?? drivers[0];
   const matchDriver = (id: string) => drivers.find(driver => driver.id === id || String(driver.data.carIndex) === id);
   const driver = widget.driverId ? matchDriver(widget.driverId) : selected;
-  const plotted = widget.driverIds?.length ? widget.driverIds.flatMap(id => matchDriver(id) ?? []) : driver ? [driver] : [];
+  const plotted = widget.driverIds ? widget.driverIds.flatMap(id => matchDriver(id) ?? []) : driver ? [driver] : [];
+  const picked = new Set(plotted.map(item => item.id));
   const channel = selectChannel(widget.channel);
   const showDriver = widget.kind !== "recorder" && widget.kind !== "circular-map";
   const showChannel = widget.kind === "value" || widget.kind === "line-chart";
@@ -235,16 +255,20 @@ export function DashboardPanel({ widget, model, editing, onChange }: {
   }
   return <>
     {editing && showDriver && <div className={styles.settings}>
-      {widget.kind === "line-chart" && drivers.length > 1 ? <label className={styles.multiple}>
-        Drivers
-        <select multiple size={Math.min(4, drivers.length + 1)} value={plotted.map(item => item.id)}
-          onChange={event => {
-            const driverIds = Array.from(event.target.selectedOptions, option => option.value);
-            onChange({ driverId: driverIds[0] ?? "", driverIds });
-          }}>
-          {drivers.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-      </label> : <Select label="Driver" value={widget.driverId ? chosen ?? "" : ""} options={driverOptions}
+      {widget.kind === "line-chart" && drivers.length ? <details>
+        <summary>Drivers</summary>
+        <fieldset aria-label="Chart drivers" className={styles.driverChoices}>
+          {drivers.map(item => <label key={item.id}>
+            <input type="checkbox" checked={picked.has(item.id)} onChange={event => {
+              const checked = event.target.checked;
+              const driverIds = drivers.filter(candidate => candidate.id === item.id ? checked : picked.has(candidate.id))
+                .map(candidate => candidate.id);
+              onChange({ driverIds });
+            }} />
+            {item.label}
+          </label>)}
+        </fieldset>
+      </details> : <Select label="Driver" value={widget.driverId ? chosen ?? "" : ""} options={driverOptions}
         onChange={event => onChange({ driverId: event.target.value })} />}
       {showChannel && <Select label="Channel" value={channel ?? ""} options={channelOptions}
         onChange={event => onChange({ channel: event.target.value })} />}

@@ -25,16 +25,21 @@
   margin-bottom: var(--rh-space-2);
 }
 
-.multiple {
+.driverChoices {
   display: grid;
   gap: var(--rh-space-1);
+  min-inline-size: 0;
+  max-height: 7rem;
+  margin: 0;
+  padding: var(--rh-space-1);
+  overflow: auto;
+  border: 0;
 }
 
-.multiple select {
-  min-width: 0;
-  color: var(--rh-text);
-  background: var(--rh-inset);
-  border: 1px solid var(--rh-control);
+.driverChoices label {
+  display: flex;
+  align-items: center;
+  gap: var(--rh-space-1);
 }
 
 .gauge {
@@ -60,6 +65,15 @@
 
 .chart {
   height: 6.5rem;
+}
+
+.chartFrame {
+  min-width: 160px;
+}
+
+.tick {
+  fill: var(--rh-text-muted);
+  font-size: 0.75rem;
 }
 
 .axis,
@@ -106,10 +120,11 @@
 
 .swatch {
   display: inline-block;
-  width: 0.6em;
+  width: 1.5em;
   height: 0.6em;
   margin-inline-end: 0.3em;
-  background: var(--series-color);
+  stroke: var(--series-color);
+  stroke-width: 2;
 }
 
 [data-series="1"] { --series-color: var(--rh-series-1); }

@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
+import { useElementSize } from "../../../analysis/useElementSize";
 import { announce } from "../../../app/announce";
 import { download } from "../../../library/download";
 import { Button, InlineConfirm, Notice, Select, ToggleButton, VisuallyHidden } from "../../ui";
@@ -26,6 +27,7 @@ interface Drag {
 }
 
 const kindOptions = widgetKinds.map(kind => ({ value: kind, label: widgetLabels[kind] }));
+const stackedWidth = 880;
 const arrows: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 };
@@ -53,6 +55,8 @@ export function LiveDashboard({ renderWidget }: DashboardProps) {
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const fileRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const { width } = useElementSize(gridRef);
+  const compact = width > 0 && width <= stackedWidth;
   const kindRef = useRef<HTMLSelectElement>(null);
   const resetRef = useRef<HTMLButtonElement>(null);
   const operation = useRef(0);
@@ -62,6 +66,7 @@ export function LiveDashboard({ renderWidget }: DashboardProps) {
   function applyView(next: DashboardWidget[], text?: string) {
     operation.current++;
     setWidgets(next);
+    if (text) setDirectionMenu(undefined);
     const saved = storeDashboardView(next);
     setFeedback(saved ? text ? { text } : undefined : { text: "Browser storage is unavailable. Save the view to keep your changes.", error: true });
   }
@@ -100,6 +105,15 @@ export function LiveDashboard({ renderWidget }: DashboardProps) {
       : `${widgetLabels[widget.kind]} moved to column ${placed.x + 1}, row ${placed.y + 1}.`);
   }
 
+  function reorderWidget(index: number, delta: number) {
+    const target = index + delta;
+    if (target < 0 || target >= widgets.length) return;
+    const next = widgets.slice();
+    [next[index], next[target]] = [next[target], next[index]];
+    applyView(next);
+    announce(`${widgetLabels[widgets[index].kind]} moved to position ${target + 1}.`);
+  }
+
   function handleKey(event: KeyboardEvent<HTMLButtonElement>, widget: DashboardWidget, resize: boolean) {
     if (!Object.hasOwn(arrows, event.key)) return;
     event.preventDefault();
@@ -136,6 +150,7 @@ export function LiveDashboard({ renderWidget }: DashboardProps) {
 
   function removeWidget(widget: DashboardWidget) {
     applyView(widgets.filter(item => item.id !== widget.id));
+    if (directionMenu?.id === widget.id) setDirectionMenu(undefined);
     kindRef.current?.focus();
     announce(`${widgetLabels[widget.kind]} removed.`);
   }
@@ -164,7 +179,7 @@ export function LiveDashboard({ renderWidget }: DashboardProps) {
       onLostPointerCapture={() => { drag.current = null; }}>{action}</Button>;
   }
 
-  const ordered = [...widgets].sort((first, second) => first.y - second.y || first.x - second.x);
+  const ordered = compact ? widgets : [...widgets].sort((first, second) => first.y - second.y || first.x - second.x);
   return <section className={styles.dashboard} aria-labelledby={heading}>
     <div className={styles.header}>
       <h2 id={heading} className={styles.heading}>Live dashboard</h2>
@@ -187,21 +202,32 @@ export function LiveDashboard({ renderWidget }: DashboardProps) {
       <Select ref={kindRef} label="Widget type" value={kind} options={kindOptions}
         onChange={event => setKind(widgetKinds.find(item => item === event.target.value) ?? "value")} />
       <Button onClick={addWidget} disabledReason={widgets.length >= maxWidgets ? "The dashboard is full." : undefined}>Add widget</Button>
-      <VisuallyHidden id={instructions}>Use the arrow keys to move or resize. On a wide screen, you can also drag.</VisuallyHidden>
+      {!compact && <VisuallyHidden id={instructions}>Use the arrow keys to move or resize. You can also drag.</VisuallyHidden>}
     </div>}
     {!widgets.length && <p className={styles.empty}>Add a widget or load a view.</p>}
-    <div ref={gridRef} className={styles.grid} style={{ "--dashboard-row": `${dashboardRowSize}px` } as CSSProperties}>
-      {ordered.map(widget => <article key={widget.id} aria-label={widgetLabels[widget.kind]} className={styles.widget}
+    <div ref={gridRef} className={styles.grid} data-compact={compact ? true : undefined}
+      style={{ "--dashboard-row": `${dashboardRowSize}px` } as CSSProperties}>
+      {ordered.map((widget, index) => <article key={widget.id} aria-label={widgetLabels[widget.kind]} className={styles.widget}
         style={{ gridColumn: `${widget.x + 1} / span ${widget.w}`, gridRow: `${widget.y + 1} / span ${widget.h}` }}>
         <div className={styles.widgetHeader}>
           <h3 className={styles.widgetTitle}>{widgetLabels[widget.kind]}</h3>
           {editing && <div className={styles.widgetActions}>
-            {layoutHandle(widget, false)}
-            {layoutHandle(widget, true)}
+            {compact ? ([-1, 1] as const).map(delta => {
+              const direction = delta < 0 ? "Earlier" : "Later";
+              return <Button key={delta} variant="quiet" aria-label={`Move ${widgetLabels[widget.kind]} ${direction.toLowerCase()}`}
+                aria-disabled={index + delta < 0 || index + delta >= widgets.length || undefined} onClick={event => {
+                  const control = event.currentTarget;
+                  reorderWidget(index, delta);
+                  requestAnimationFrame(() => control.focus());
+                }}>{direction}</Button>;
+            }) : <>
+              {layoutHandle(widget, false)}
+              {layoutHandle(widget, true)}
+            </>}
             <Button variant="quiet" aria-label={`Remove ${widgetLabels[widget.kind]}`} onClick={() => removeWidget(widget)}>Remove</Button>
           </div>}
         </div>
-        {editing && directionMenu?.id === widget.id && <div id={directionControls} className={styles.widgetActions} role="group"
+        {editing && !compact && directionMenu?.id === widget.id && <div id={directionControls} className={styles.widgetActions} role="group"
           aria-label={`${directionMenu.resize ? "Resize" : "Move"} directions`}>
           {directions.map(direction => <Button key={direction.move} variant="quiet"
             onClick={() => changePosition(widget, directionMenu.resize, ...direction.delta)}>

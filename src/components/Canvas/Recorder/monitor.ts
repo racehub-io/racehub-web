@@ -2,7 +2,7 @@ export const monitorChannels = ["car_position", "lap_number", "lap_distance", "s
 export type MonitorChannel = typeof monitorChannels[number];
 
 const sessionChannels = ["track_length", "air_temperature", "track_temperature", "weather"] as const;
-const lapChannels = ["car_position", "lap_number", "lap_distance", "lap_time", "last_lap_time", "total_distance", "sector", "pit_status"] as const;
+const lapChannels = ["car_position", "lap_number", "laps_completed", "lap_distance", "lap_time", "last_lap_time", "total_distance", "sector", "pit_status"] as const;
 const motionChannels = ["world_x", "world_z"] as const;
 const statusChannels = ["fuel_in_tank", "tyre_age", "tyre_compound"] as const;
 const damageChannels = ["front_left_wing_damage", "front_right_wing_damage", "rear_wing_damage",
@@ -54,7 +54,8 @@ function collectDashboard(driver: MonitorDriver, row: Record<string, unknown> & 
     if (!finite(value)) continue;
     const source = dashboardClocks.get(channel);
     const fieldTime = row[`${channel}_source_time`];
-    const telemetryLap = simulator === "rfactor2" && driver.family === 0 && (channel === "lap_number" || channel === "lap_time");
+    const telemetryLap = simulator === "rfactor2" && (!native || driver.family === 0) &&
+      (channel === "lap_number" || channel === "lap_time");
     const groupTime = !telemetryLap && source && row[source.key];
     const sourceTime = finite(fieldTime) ? fieldTime : finite(groupTime) ? groupTime : undefined;
     const family = simulator === "f1" && sourceTime !== undefined ? source?.family ?? driver.family : driver.family;
@@ -73,13 +74,20 @@ function collectDashboard(driver: MonitorDriver, row: Record<string, unknown> & 
   }
   driver.dashboardValues = values;
   driver.dashboardHistory = history;
-  const oldLap = previous?.lap_number;
-  const lap = values.lap_number;
+  const scoringLaps = simulator === "rfactor2";
+  const lapChannel = scoringLaps ? "laps_completed" : "lap_number";
+  const oldLap = previous?.[lapChannel];
+  const lap = values[lapChannel];
   const finish = values.last_lap_time;
-  if (oldLap && lap && finish && Number.isSafeInteger(lap.value) && lap.value > 1 &&
-    lap.value === oldLap.value + 1 && lap.time > oldLap.time && finish.time === lap.time && finish.value > 0 &&
-    !driver.laps?.some(item => item.number === oldLap.value)) {
-    driver.laps = [...driver.laps ?? [], { number: oldLap.value, timeMs: finish.value }].slice(-100);
+  const scoringTime = row.lap_source_time;
+  const completedLap = (lap?.value ?? 0) - (scoringLaps ? 0 : 1);
+  if (oldLap && lap && finish && Number.isSafeInteger(completedLap) && completedLap > 0 &&
+    lap.value > oldLap.value && (!scoringLaps || (
+      finite(scoringTime) && scoringTime >= 0 && scoringTime === lap.time && lap.value === oldLap.value + 1
+    )) &&
+    lap.time > oldLap.time && finish.time === lap.time && finish.value > 0 &&
+    !driver.laps?.some(item => item.number === completedLap)) {
+    driver.laps = [...driver.laps ?? [], { number: completedLap, timeMs: finish.value }].slice(-100);
   }
 }
 export function validMonitorRow(row: unknown): row is Record<string, unknown> & { participantId: string; sessionTime: number } {
@@ -116,14 +124,16 @@ export function mergeMonitor(previous: MonitorState, rows: unknown[], receivedAt
       let time = row.sessionTime;
       let clock: Measurement["clock"] = native ? "source" : "row";
       const explicitClock = row[`${channel}_source_time`];
+      const f1Lap = simulator === "f1" && ["car_position", "lap_number", "lap_distance"].includes(channel);
+      const rf2Scoring = simulator === "rfactor2" && ["car_position", "lap_distance"].includes(channel);
       const lapClock = finite(explicitClock) ? explicitClock :
-        (simulator === "f1" && ["lap_number", "lap_distance"].includes(channel) || simulator === "rfactor2" && channel === "lap_distance") && finite(row.lap_source_time) ? row.lap_source_time : undefined;
+        (f1Lap || rf2Scoring) && finite(row.lap_source_time) ? row.lap_source_time : undefined;
       let valueFamily = family;
       if (lapClock !== undefined) {
         time = lapClock; clock = "source";
-        if (simulator === "f1" && ["lap_number", "lap_distance"].includes(channel)) valueFamily = 2;
+        if (f1Lap) valueFamily = 2;
         if (simulator === "rfactor2" && channel === "lap_number") valueFamily = 0;
-        if (simulator === "rfactor2" && channel === "lap_distance") valueFamily = 1;
+        if (rf2Scoring) valueFamily = 1;
       }
       const old = driver.values[channel];
       if (old && time <= old.time) continue;

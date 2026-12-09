@@ -89,6 +89,10 @@ function validRect(rect: Record<string, unknown>, columns: number): rect is Reco
     && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= columns && y + h <= maxRows;
 }
 
+function widgetSize(kind: WidgetKind): Pick<WidgetRect, "w" | "h"> {
+  return kind === "value" ? { w: 6, h: 4 } : { w: 12, h: 5 };
+}
+
 export function parseDashboardView(text: string): DashboardWidget[] | undefined {
   if (text.length > maxViewBytes) return undefined;
   let source: Record<string, unknown> | undefined;
@@ -97,34 +101,44 @@ export function parseDashboardView(text: string): DashboardWidget[] | undefined 
   const canvas = source?.canvas;
   const layouts = record(source?.layouts);
   if (!Array.isArray(canvas) || canvas.length > maxWidgets || !layouts) return undefined;
-  const viewport = (Object.keys(breakpoints) as Array<keyof typeof breakpoints>)
-    .find(key => Array.isArray(layouts[key]) && (layouts[key].length || !canvas.length));
-  if (!viewport) return undefined;
-  const columns = breakpoints[viewport];
-  const entries = layouts[viewport] as unknown[];
-  if (entries.length > maxWidgets) return undefined;
+  const viewports = (Object.keys(breakpoints) as Array<keyof typeof breakpoints>).filter(key => Array.isArray(layouts[key]));
+  if (!viewports.length) return undefined;
+  const ids = new Set(canvas);
+  if (ids.size !== canvas.length) return undefined;
   const positions = new Map<string, WidgetRect>();
-  for (const entry of entries) {
-    const rect = record(entry);
-    if (!rect || typeof rect.i !== "string" || positions.has(rect.i) || !validRect(rect, columns)) return undefined;
-    const x = Math.round(rect.x * dashboardColumns / columns);
-    const w = Math.round((rect.x + rect.w) * dashboardColumns / columns) - x;
-    positions.set(rect.i, { x, y: rect.y, w, h: rect.h });
+  for (const viewport of viewports) {
+    const columns = breakpoints[viewport];
+    const entries = layouts[viewport] as unknown[];
+    const seen = new Set<string>();
+    if (entries.length > maxWidgets) return undefined;
+    for (const entry of entries) {
+      const rect = record(entry);
+      if (!rect || typeof rect.i !== "string" || seen.has(rect.i) || !validRect(rect, columns)) return undefined;
+      seen.add(rect.i);
+      if (!ids.has(rect.i) || positions.has(rect.i)) continue;
+      const x = Math.round(rect.x * dashboardColumns / columns);
+      const w = Math.round((rect.x + rect.w) * dashboardColumns / columns) - x;
+      positions.set(rect.i, { x, y: rect.y, w, h: rect.h });
+    }
+    if (positions.size === canvas.length) break;
   }
-  const ids = new Set<string>();
-  const widgets: DashboardWidget[] = [];
+  const candidates = new Map<string, DashboardWidget>();
   const settings = record(source?.propertySelectors);
   for (const id of canvas) {
-    if (typeof id !== "string" || !/^[\w-]{1,96}$/.test(id) || ids.has(id)) return undefined;
-    ids.add(id);
+    if (typeof id !== "string" || !/^[\w-]{1,96}$/.test(id)) return undefined;
     const kind = widgetKinds.find(item => id.split("_")[0] === prefixes[item]);
+    if (!kind) return undefined;
     const rect = positions.get(id);
-    if (!kind || !rect) return undefined;
-    const widget = place({ id, kind, ...rect, ...readSettings(settings?.[id], kind) }, widgets);
+    candidates.set(id, { id, kind, ...(rect ?? { x: 0, y: 0, ...widgetSize(kind) }), ...readSettings(settings?.[id], kind) });
+  }
+  const placementOrder = [...positions.keys(), ...Array.from(candidates.keys()).filter(id => !positions.has(id))];
+  const widgets: DashboardWidget[] = [];
+  for (const id of placementOrder) {
+    const widget = place(candidates.get(id)!, widgets);
     if (!widget) return undefined;
     widgets.push(widget);
   }
-  return widgets;
+  return canvas.flatMap(id => widgets.find(widget => widget.id === id) ?? []);
 }
 
 export function serializeDashboardView(widgets: readonly DashboardWidget[]): string {
@@ -137,13 +151,16 @@ export function serializeDashboardView(widgets: readonly DashboardWidget[]): str
       selectedParticipantId: widget.driverIds?.map(legacyId) ?? (widget.driverId === undefined ? undefined : legacyId(widget.driverId)),
       axis: widget.axis ?? (widget.kind === "line-chart" ? "time" : undefined),
     }])),
-  }, null, 2);
+  });
 }
 
 export function readDashboardView(): DashboardWidget[] {
   try {
-    const saved = globalThis.localStorage?.getItem(layoutKey) ?? globalThis.localStorage?.getItem(legacyLayoutKey);
-    return saved !== null && saved !== undefined ? parseDashboardView(saved) ?? defaultDashboard() : defaultDashboard();
+    const saved = globalThis.localStorage?.getItem(layoutKey);
+    const restored = saved ? parseDashboardView(saved) : undefined;
+    if (restored) return restored;
+    const legacy = globalThis.localStorage?.getItem(legacyLayoutKey);
+    return legacy ? parseDashboardView(legacy) ?? defaultDashboard() : defaultDashboard();
   } catch { return defaultDashboard(); }
 }
 
@@ -161,8 +178,7 @@ export function addDashboardWidget(widgets: DashboardWidget[], kind: WidgetKind)
   let suffix = 0;
   while (ids.has(`${prefix}_${suffix}`)) suffix++;
   const id = `${prefix}_${suffix}`;
-  const w = kind === "value" ? 6 : 12;
-  const h = kind === "value" ? 4 : 5;
+  const { w, h } = widgetSize(kind);
   const candidate: DashboardWidget = { id, kind, x: 0, y: 0, w, h, axis: kind === "line-chart" ? "time" : undefined };
   for (let x = 0; x <= dashboardColumns - w; x += w) {
     const widget = place({ ...candidate, x }, widgets);
@@ -187,5 +203,5 @@ export function moveDashboardWidget(widgets: DashboardWidget[], id: string, rect
     if (!widget) return widgets;
     placed.push(widget);
   }
-  return placed;
+  return widgets.map(widget => placed.find(item => item.id === widget.id) ?? widget);
 }
