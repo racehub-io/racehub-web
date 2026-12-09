@@ -164,7 +164,7 @@ function AnalyseWorkspace({ view }: { view: AnalyseView }) {
         {!desktopLaps && <LapChipBar laps={data.selectedLaps} names={data.names} styles={data.styles} referenceId={data.referenceId} lapContext={data.lapContext}
           onRemove={actions.toggleLap} label={layout.isDesktop ? lapListCopy.show : undefined}
           onOpen={() => layout.isDesktop ? actions.showLaps() : laps.setOpen(true)} />}
-        <AnalyseToolbar view={view} />
+        {data.readPhase !== "error" && <AnalyseToolbar view={view} />}
         <StatusLine view={view} />
         <Workbench view={view} />
       </div>

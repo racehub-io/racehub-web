@@ -94,8 +94,7 @@ async function bufferFor(source: ParquetSource, options: ReadOptions): Promise<A
     if (start < 0 || end > size || end < start || end - start > MAX_BATCH_BYTES) throw new Error("A Parquet read exceeds the 32 MiB batch limit. Split the file into smaller row groups.");
     if ("blob" in source) return source.blob.slice(start, end).arrayBuffer();
     if (browserOnly) throw new Error("Import the original Parquet files to use this recording on GitHub Pages. Recorder file links need the local app.");
-    const base = typeof location === "undefined" ? source.url : location.href;
-    const url = new URL(source.url, base);
+    const url = new URL(source.url, typeof location === "undefined" ? undefined : location.origin);
     if (typeof location !== "undefined" && url.origin !== location.origin) throw new Error("Parquet files must use the local recorder origin.");
     const response = await fetch(url, { headers: { Range: `bytes=${start}-${end - 1}` }, signal: options.signal });
     if (response.status !== 206 || response.headers.get("Content-Range") !== `bytes ${start}-${end - 1}/${size}` || Number(response.headers.get("Content-Length")) !== end - start) {
