@@ -126,7 +126,7 @@ async function startLockedCollector(options, release, lockState) {
     current.append(row); liveRows.push(row);
     if (liveRows.length > 512) liveRows.splice(0, liveRows.length - 512);
   }
-  async function stopRecording() {
+  async function stopRecording(reason, nextAction) {
     const current = recording;
     if (!current) return null;
     if (lockState.lost) {
@@ -160,9 +160,11 @@ async function startLockedCollector(options, release, lockState) {
     flushSamples(); current.stopping = true;
     try {
       const session = await current.finish();
+      if (!session.rowCount) await storage.delete(session.id);
       recording = null;
+      if (nextAction && errorMessage === reason)
+        errorMessage = `${reason} ${session.rowCount ? 'The recording was saved.' : 'No rows were saved.'} ${nextAction}`;
       if (session.rowCount) sendEvent('session', session);
-      else await storage.delete(session.id);
       sendStatus(); return session.rowCount ? session : null;
     } catch {
       recording = null;
@@ -170,25 +172,21 @@ async function startLockedCollector(options, release, lockState) {
       sendStatus(); throw httpError(500, errorMessage);
     }
   }
-  function stopWithError(message) {
+  function stopWithError(message, nextAction) {
     errorMessage = message;
     if (recording && !recording.stopping) {
       recording.stopping = true;
-      serial(stopRecording).catch(() => {});
+      serial(() => stopRecording(message, nextAction)).catch(() => {});
     }
     sendStatus();
   }
   function accept(simulator, packet) {
     if (closed || lockState.lost || !recording || recording.kind === 'native' || recording.stopping || recording.metadata.simulator !== simulator || !packet.rows.length) return;
-    if (recording.sourceSessionKey && recording.sourceSessionKey !== packet.sessionKey) {
-      stopWithError('The game session changed. The recording was saved. Start a new recording for the new session.');
-      return;
-    }
+    if (recording.sourceSessionKey && recording.sourceSessionKey !== packet.sessionKey)
+      return stopWithError('The game session changed.', 'Start a new recording for the new session.');
     const latestTime = packet.rows[packet.rows.length - 1].sessionTime;
-    if (recording.lastSourceTime !== undefined && latestTime < recording.lastSourceTime - 2) {
-      stopWithError('The game clock moved backwards. The recording was saved. Start a new recording for this segment.');
-      return;
-    }
+    if (recording.lastSourceTime !== undefined && latestTime < recording.lastSourceTime - 2)
+      return stopWithError('The game clock moved backwards.', 'Start a new recording for this segment.');
     recording.sourceSessionKey = packet.sessionKey;
     recording.lastSourceTime = latestTime;
     if (recording.metadata.scope === 'player' && !packet.playerParticipantId) {
@@ -223,7 +221,7 @@ async function startLockedCollector(options, release, lockState) {
     socket.on('message', buffer => {
       const receiver = receivers[simulator];
       receiver.packets++; receiver.lastPacketAt = new Date().toISOString();
-      if (!recording || recording.kind === 'native' || recording.metadata.simulator !== simulator) return;
+      if (!recording || recording.stopping || recording.kind === 'native' || recording.metadata.simulator !== simulator) return;
       try {
         const packet = adapters[simulator](buffer);
         if (packet.rows.length) receiver.playerAvailable = Boolean(packet.playerParticipantId);

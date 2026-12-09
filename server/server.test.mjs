@@ -181,6 +181,8 @@ test('actual UDP packets survive a durable stop and a server restart', async () 
     for (const record of spectator.records) await new Promise((resolve, reject) => socket.send(bytes(record), collector.status().ports.f1, '127.0.0.1', error => error ? reject(error) : resolve()));
     await eventually(() => collector.status().error?.includes('player is not identified'));
     assert.equal(collector.status().sampleCount, 0);
+    await new Promise((resolve, reject) => socket.send(bytes(telemetry), collector.status().ports.f1, '127.0.0.1', error => error ? reject(error) : resolve()));
+    assert.equal(await eventually(() => !collector.status().recording && collector.status().error), 'The game session changed. No rows were saved. Start a new recording for the new session.');
     assert.equal((await api('/api/recording/stop', {})).session, null);
     assert.equal((await api('/api/sessions')).sessions.length, 0);
     await api('/api/recording/start', {simulator: 'f1', scope: 'all', sampleHz: 5});
