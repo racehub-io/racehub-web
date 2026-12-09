@@ -20,15 +20,17 @@ function runTask<T>(task: ParquetTask, options: ReadOptions): Promise<T> {
   });
 }
 
-export async function importParquet(source: ParquetSource, simulator?: Simulator, options: ReadOptions = {}) {
-  return importParquetParts([source], simulator, options);
+export function readParquetParts(sources: ParquetSource[], simulator?: Simulator, options: ReadOptions = {}) {
+  return runTask<ParquetRecording>({ kind: "index", sources, simulator }, options);
 }
 
-export async function importParquetParts(sources: ParquetSource[], simulator?: Simulator, options: ReadOptions = {}) {
-  const recording = await runTask<ParquetRecording>({ kind: "index", sources, simulator }, options);
-  options.signal?.throwIfAborted();
-  await saveParquet(recording);
-  return recording;
+export function setParquetCopyId(recording: ParquetRecording, id: string): void {
+  const { index } = recording, prefix = `${encodeURIComponent(index.id)}:`;
+  const copyLapId = (lapId: string) => `${encodeURIComponent(id)}:${lapId.slice(prefix.length)}`;
+  recording.fileSessionId ??= index.id;
+  index.id = id;
+  for (const participant of index.participants) Object.assign(participant, { uniqueSessionId: id, lapIds: participant.lapIds.map(copyLapId) });
+  for (const lap of index.laps) Object.assign(lap, { lapId: copyLapId(lap.lapId), sessionId: id, uniqueSessionId: id });
 }
 
 export async function importNativeParquet(descriptor: NativeParquetDescriptor, options: ReadOptions = {}) {

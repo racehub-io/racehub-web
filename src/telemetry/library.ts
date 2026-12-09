@@ -1,6 +1,8 @@
 import { normalizeSession } from "./data";
 import type { Simulator, TelemetrySession } from "./data";
 import type { ParquetRecording } from "./parquet";
+import type { LibraryEntry } from "../library/libraryStore";
+import { storageKindOf } from "../library/storageKind.ts";
 
 export interface SessionSummary {
   id: string;
@@ -32,9 +34,22 @@ function database(): Promise<IDBDatabase> {
 }
 
 function storageError(error: DOMException | null): Error {
+  if (error?.name === "ConstraintError") return new Error("A session with this ID is already in the library. Import the file again.");
   return new Error(error?.name === "QuotaExceededError"
     ? "Browser storage is full. Export and delete a session, then retry. The input file is unchanged."
     : "The local session could not be saved. Check browser storage permissions and retry.");
+}
+
+async function saveWithCatalogue(store: "sessions" | "parquet", write: (transaction: IDBTransaction, reject: (error: Error) => void) => void): Promise<void> {
+  const db = await database();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction([store, "catalogue"], "readwrite");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(storageError(transaction.error));
+      write(transaction, reject);
+    });
+  } finally { db.close(); }
 }
 
 export async function saveSession(document: TelemetrySession): Promise<void> {
@@ -45,17 +60,10 @@ export async function saveSession(document: TelemetrySession): Promise<void> {
     trackName: safe.trackName, createdAt: safe.createdAt,
     rowCount: normalized.rows.length, lapCount: normalized.laps.length,
   };
-  const db = await database();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(["sessions", "catalogue"], "readwrite");
-      transaction.objectStore("sessions").put(normalized.document);
-      transaction.objectStore("catalogue").put(summary);
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(storageError(transaction.error));
-      transaction.onerror = () => reject(storageError(transaction.error));
-    });
-  } finally { db.close(); }
+  await saveWithCatalogue("sessions", transaction => {
+    transaction.objectStore("sessions").put(safe);
+    transaction.objectStore("catalogue").put(summary);
+  });
 }
 
 export async function loadSessions(): Promise<SessionSummary[]> {
@@ -80,20 +88,29 @@ export async function getSession(id: string): Promise<TelemetrySession | undefin
   } finally { db.close(); }
 }
 
-export async function saveParquet(recording: ParquetRecording): Promise<void> {
+export async function saveParquet(recording: ParquetRecording, replace: boolean | LibraryEntry = true): Promise<void> {
   const { index } = recording;
-  const db = await database();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(["parquet", "catalogue"], "readwrite");
-      transaction.objectStore("parquet").put({ id: index.id, ...recording });
-      transaction.objectStore("catalogue").put({ id: index.id, name: index.name, simulator: index.simulator,
-        trackName: index.trackName, createdAt: index.createdAt, rowCount: index.rowCount, lapCount: index.laps.length, storage: "parquet" });
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(storageError(transaction.error));
-      transaction.onerror = () => reject(storageError(transaction.error));
-    });
-  } finally { db.close(); }
+  await saveWithCatalogue("parquet", (transaction, reject) => {
+    const catalogue = transaction.objectStore("catalogue");
+    const parquet = transaction.objectStore("parquet");
+    const current = catalogue.get(index.id);
+    const saved = parquet.get(index.id);
+    saved.onsuccess = () => {
+      const latest = current.result as SessionSummary | undefined;
+      if (typeof replace === "object") {
+        if (!latest || latest.rowCount !== replace.rowCount || (latest.storage === "parquet") !== (replace.format === "parquet")
+          || latest.storage === "parquet" && storageKindOf(saved.result?.sources) !== replace.storage) {
+          reject(new Error("This session changed. Import the file again."));
+          transaction.abort();
+          return;
+        }
+        index.name = latest.name;
+      }
+      parquet.put({ id: index.id, ...recording });
+      catalogue[replace ? "put" : "add"]({ id: index.id, name: index.name, simulator: index.simulator, trackName: index.trackName,
+        createdAt: index.createdAt, rowCount: index.rowCount, lapCount: index.laps.length, storage: "parquet" });
+    };
+  });
 }
 
 export async function getParquet(id: string): Promise<ParquetRecording | undefined> {

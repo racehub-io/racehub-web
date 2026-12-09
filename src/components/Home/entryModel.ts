@@ -124,8 +124,8 @@ export function libraryLine(catalogue: { status: "loading" | "ready" | "error"; 
 
 const storageNames: Record<StorageKind, string> = { "browser-copy": "browser copy", "recorder-reference": "recorder reference" };
 
-export function replacedText(storage: StorageKind): string {
-  return `This recording was already in the library. RaceHub replaced it with the files you chose. It is now a ${storageNames[storage]}.`;
+export function replacedText(storage?: StorageKind): string {
+  return `This recording was already in the library. RaceHub replaced it with the files you chose.${storage ? ` It is now a ${storageNames[storage]}.` : ""}`;
 }
 
 export function lateCancelText(name: string): string {

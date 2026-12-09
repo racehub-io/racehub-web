@@ -1,13 +1,10 @@
 import type { Simulator } from "../telemetry/data";
-import type { ReadOptions } from "../telemetry/parquet";
-import type { StorageKind } from "../workspace/openSlot";
-import { fileLabel, importBlocked, importErrorText, importHeadBytes, planImport, progressText } from "./importChecks";
+import { fileLabel, importErrorText, importHeadBytes, planImport, progressText } from "./importChecks.ts";
 import type { ImportPlan, SelectedFile } from "./importChecks";
-import { loadLibraryEntries, markSaved, refreshLibrary } from "./libraryStore";
 import type { LibraryEntry } from "./libraryStore";
 
 export interface ImportOptions { simulator?: Simulator; signal?: AbortSignal; onProgress?(text: string): void; onConflict?(existing: LibraryEntry): Promise<"replace" | "keep-both" | "cancel"> }
-export type ImportOutcome = { kind: "imported"; id: string; name: string; format: "json" | "parquet"; replaced: boolean; storageChanged?: StorageKind } | { kind: "cancelled" };
+export type ImportOutcome = { kind: "imported"; id: string; name: string; format: "json" | "parquet"; replaced: boolean; storageChanged?: "browser-copy" } | { kind: "cancelled" };
 
 const cancelled: ImportOutcome = { kind: "cancelled" };
 
@@ -15,68 +12,58 @@ export async function selectedFile(file: File): Promise<SelectedFile> {
   return { name: file.name, size: file.size, head: new Uint8Array(await file.slice(0, importHeadBytes).arrayBuffer()) };
 }
 
-function blockText(plan: ImportPlan): string {
-  return plan.issues.filter(issue => issue.severity === "block").map(issue => issue.text).join(" ") || "Select files to import.";
-}
-
-function readOptions(options: ImportOptions): ReadOptions {
-  const report = options.onProgress;
-  return { signal: options.signal, onProgress: report && (message => report(progressText(message))) };
+export function blockedText(plan: ImportPlan): string | undefined {
+  const blocks = plan.issues.filter(issue => issue.severity === "block").map(issue => issue.text).join(" ");
+  return blocks || (plan.kind === "invalid" ? "Select files to import." : undefined);
 }
 
 function newId(): string {
   return globalThis.crypto?.randomUUID?.() || `session-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function outcome(id: string, name: string, format: "json" | "parquet", previous: LibraryEntry | undefined, replaced: boolean, storage: StorageKind): ImportOutcome {
-  const storageChanged = replaced && previous && previous.storage !== storage ? storage : undefined;
-  return storageChanged ? { kind: "imported", id, name, format, replaced, storageChanged } : { kind: "imported", id, name, format, replaced };
-}
-
-async function finish(id: string): Promise<void> {
-  markSaved(id);
-  await refreshLibrary();
-}
-
-async function importParts(files: File[], existing: LibraryEntry[], options: ImportOptions): Promise<ImportOutcome> {
-  const { importParquetParts } = await import("../telemetry/parquetClient");
-  const recording = await importParquetParts(files.map(file => ({ blob: file, name: file.name })), options.simulator, readOptions(options));
-  const { id, name } = recording.index;
-  const previous = existing.find(entry => entry.id === id);
-  await finish(id);
-  return outcome(id, name, "parquet", previous, Boolean(previous), "browser-copy");
-}
-
-async function importText(file: File, existing: LibraryEntry[], options: ImportOptions): Promise<ImportOutcome> {
-  const [{ parseTelemetryFile }, { saveSession }] = await Promise.all([import("../telemetry/data"), import("../telemetry/library")]);
-  options.onProgress?.(`Reading ${file.name}`);
-  const local = await parseTelemetryFile(file, options.simulator);
-  options.signal?.throwIfAborted();
-  const previous = existing.find(entry => entry.id === local.document.id);
-  const decision = previous && options.onConflict ? await options.onConflict(previous) : "replace";
-  if (decision === "cancel") return cancelled;
-  options.signal?.throwIfAborted();
-  const document = decision === "keep-both" ? { ...local.document, id: newId() } : local.document;
-  await saveSession(document);
-  await finish(document.id);
-  return outcome(document.id, document.name, "json", previous, Boolean(previous) && decision === "replace", "browser-copy");
+async function readImport(files: File[], plan: ImportPlan, { simulator, signal, onProgress }: ImportOptions) {
+  if (plan.kind === "parquet-parts") {
+    const { readParquetParts, setParquetCopyId } = await import("../telemetry/parquetClient");
+    const recording = await readParquetParts(files.map(file => ({ blob: file, name: file.name })), simulator,
+      { signal, onProgress: onProgress && (message => onProgress(progressText(message))) });
+    return { format: "parquet" as const, entry: recording.index, recording, setParquetCopyId };
+  }
+  const { parseTelemetryFile } = await import("../telemetry/data");
+  onProgress?.(`Reading ${files[0].name}`);
+  return { format: "json" as const, entry: (await parseTelemetryFile(files[0], simulator)).document };
 }
 
 export async function importFiles(files: File[], options: ImportOptions = {}): Promise<ImportOutcome> {
   if (!files.length) return cancelled;
   const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name));
   const label = fileLabel(sorted.map(file => file.name));
-  let plan: ImportPlan;
-  try {
-    plan = planImport(await Promise.all(sorted.map(selectedFile)));
-  } catch (failure) {
+  const selected = await Promise.all(sorted.map(selectedFile)).catch(failure => {
     throw new Error(importErrorText(label, failure), { cause: failure });
-  }
-  if (importBlocked(plan)) throw new Error(blockText(plan));
+  });
+  const plan = planImport(selected);
+  const block = blockedText(plan);
+  if (block) throw new Error(block);
   try {
-    const existing = await loadLibraryEntries();
+    const [{ saveParquet, saveSession }, { loadLibraryEntries, markSaved, refreshLibrary }] =
+      await Promise.all([import("../telemetry/library"), import("./libraryStore")]);
     options.signal?.throwIfAborted();
-    return plan.kind === "parquet-parts" ? await importParts(sorted, existing, options) : await importText(sorted[0], existing, options);
+    const parsed = await readImport(sorted, plan, options);
+    const { format, entry } = parsed;
+    const previous = (await loadLibraryEntries()).find(item => item.id === entry.id);
+    options.signal?.throwIfAborted();
+    const decision = previous && await (options.onConflict?.(previous) ?? (format === "parquet" ? "cancel" : "replace"));
+    if (decision === "cancel") return cancelled;
+    options.signal?.throwIfAborted();
+    const id = decision === "keep-both" ? newId() : entry.id;
+    const replaced = decision === "replace";
+    if (parsed.format === "parquet") {
+      if (id !== entry.id) parsed.setParquetCopyId(parsed.recording, id);
+      await saveParquet(parsed.recording, replaced && previous ? previous : false);
+    } else await saveSession({ ...parsed.entry, id });
+    markSaved(id);
+    await refreshLibrary();
+    const storageChanged = replaced && previous?.storage === "recorder-reference" ? "browser-copy" : undefined;
+    return { kind: "imported", id, name: entry.name, format, replaced, ...(storageChanged && { storageChanged }) };
   } catch (failure) {
     if (options.signal?.aborted) return cancelled;
     throw new Error(importErrorText(label, failure), { cause: failure });

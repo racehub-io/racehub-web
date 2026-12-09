@@ -3,9 +3,9 @@ import { partsCopy, readerErrorText } from "../../../library/importChecks.ts";
 import { storageText } from "../../../library/storageKind.ts";
 import { RecorderRequestError } from "../../../recorder/recorderApi.ts";
 import { storageChipText } from "../../ui/copy.ts";
+import { replacedText } from "../../Home/entryModel.ts";
 import { openSlotCopy } from "../../../workspace/openSlot.ts";
 import { gameText, trackText } from "./sessionFilters.ts";
-import type { ImportPlan } from "../../../library/importChecks";
 import type { ImportOutcome } from "../../../library/importService";
 import type { LibraryEntry } from "../../../library/libraryStore";
 import type { RecorderSessionSummary } from "../../../recorder/types";
@@ -16,6 +16,7 @@ import type { StorageKind } from "../../../workspace/openSlot";
 export type EntryOrigin = "comparison" | undefined;
 export type PartsCheck = "idle" | "checking" | "available" | "missing" | "unreachable";
 export type ImportedOutcome = Extract<ImportOutcome, { kind: "imported" }>;
+export { blockedText } from "../../../library/importService.ts";
 export interface DriverFact { participantId: string; name?: string }
 export interface SessionRowView {
   id: string; name: string; meta: string; storage: StorageKind; chip: string; date: string; dateTime: string;
@@ -289,21 +290,13 @@ export function recordingNowText(name: string | null): string {
 }
 
 export function importDoneText(outcome: ImportedOutcome): string {
-  if (outcome.replaced && outcome.format === "parquet") {
-    return `This recording was already in the library. RaceHub replaced it with the files you chose. It is now a ${storageChipText["browser-copy"].toLowerCase()}.`;
-  }
+  if (outcome.replaced && outcome.format === "parquet") return replacedText(outcome.storageChanged);
   return outcome.replaced ? `Imported ${outcome.name}. It replaced the session with the same ID.` : `Imported ${outcome.name}.`;
 }
 
 export function gameNoteText(chosen: Simulator | undefined, imported: Simulator | undefined): string | undefined {
   const game = gameText(imported);
   return chosen && game && chosen !== imported ? `This file names its game: ${game}. RaceHub did not use the game you chose.` : undefined;
-}
-
-export function blockedText(plan: ImportPlan): string | undefined {
-  const blocks = plan.issues.filter(issue => issue.severity === "block").map(issue => issue.text);
-  if (blocks.length) return blocks.join(" ");
-  return plan.kind === "invalid" ? "Select files to import." : undefined;
 }
 
 export function renameProblem(value: string): string | undefined {

@@ -31,7 +31,7 @@ export interface ParquetIndex {
   participants: Participant[];
   parts: Array<{ rowStart: number; rowCount: number }>;
 }
-export interface ParquetRecording { storage: "parquet"; sources: ParquetSource[]; index: ParquetIndex }
+export interface ParquetRecording { storage: "parquet"; sources: ParquetSource[]; index: ParquetIndex; fileSessionId?: string }
 export interface ReadOptions { signal?: AbortSignal; onProgress?: (message: string) => void }
 type Values = Record<string, unknown>;
 const MAX_BATCH_BYTES = 32 * 1024 * 1024;
@@ -273,7 +273,7 @@ export async function loadParquetLaps(recording: ParquetRecording, lapIds: strin
     const laps = selected.filter(lap => lap.rowStart < end && lap.rowEnd > offset);
     if (!laps.length) continue;
     const opened = await metadataFor(recording.sources[part], options);
-    if (Number(opened.metadata.num_rows) !== index.parts[part].rowCount || opened.header.id !== undefined && text(opened.header.id) !== index.id) throw new Error("The Parquet source changed. Import it again before selecting laps.");
+    if (Number(opened.metadata.num_rows) !== index.parts[part].rowCount || opened.header.id !== undefined && text(opened.header.id) !== (recording.fileSessionId ?? index.id)) throw new Error("The Parquet source changed. Import it again before selecting laps.");
     for (const group of groups(opened.metadata, opened.columns)) {
       if (!laps.some(lap => lap.rowStart < offset + group.rowEnd && lap.rowEnd > offset + group.rowStart)) continue;
       stopped(options);

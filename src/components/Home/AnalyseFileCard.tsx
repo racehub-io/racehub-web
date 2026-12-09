@@ -109,7 +109,7 @@ function useAnalyseFile() {
       }
       const imported = { id: outcome.id, name: outcome.name };
       if (outcome.replaced && outcome.format === "parquet") {
-        showInfo(replacedText(outcome.storageChanged ?? "browser-copy"), imported);
+        showInfo(replacedText(outcome.storageChanged), imported);
         return;
       }
       setPhase({ kind: "idle" });
